@@ -1,8 +1,10 @@
 from bisect import bisect_right
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from operator import attrgetter
 from config import Config, DAYS, validate_config
+
+DAY_NAMES = dict(zip(DAYS, "一二三四五六日"))
 
 @dataclass(frozen=True)
 class Period:
@@ -25,6 +27,7 @@ class ScheduleState:
     next_class: Period | None
     remaining_seconds: int | None
     sidebar: tuple[Period, ...]
+    duty: tuple[str, ...] = ()
 
 def number_to_time(number: int) -> str:
     minute = number // 60
@@ -65,19 +68,26 @@ class Schedule:
         visible = set(config["visible_breaks"])
         self.week = {day: _build_day(starts, row, breaks, visible) for day, row in config["week"].items()}
         self.overrides = config["overrides"].copy()
+        self.duty = {}
+        for monday, tasks in config.get("duty", {}).items():
+            self.duty[date.fromisoformat(monday)] = tuple(
+                f"{item['task']}/周{DAY_NAMES[item['day']]}：{item['name']}" for item in tasks
+            )
         display = config.get("display", {})
         self.in_class = display.get("in_class", "time_range")
         self.after_school = display.get("after_school", "没课了")
 
     def at(self, now: datetime) -> ScheduleState:
+        monday = now.date() - timedelta(days=now.weekday())
+        duty = self.duty.get(monday, ())
         today = self.overrides.get(now.date().isoformat(), DAYS[now.weekday()])
         if today == "holiday":
-            return ScheduleState("放假", self.after_school, None, None, None, ())
+            return ScheduleState("放假", self.after_school, None, None, None, (), duty)
 
         day = self.week[today]
         if not day.lessons:
             title = "周末" if today in ("sat", "sun") else "休息"
-            return ScheduleState(title, self.after_school, None, None, None, ())
+            return ScheduleState(title, self.after_school, None, None, None, (), duty)
 
         now_value = time_to_number(now)
         pointer = bisect_right(day.periods, now_value, key=attrgetter("start")) - 1
@@ -91,12 +101,12 @@ class Schedule:
                 subtitle = countdown_text(delta_time) + "后下课"
             else:
                 subtitle = number_to_time(current.start) + "~" + number_to_time(current.end)
-            return ScheduleState(current.name, subtitle, current, next_class, delta_time, day.sidebar)
+            return ScheduleState(current.name, subtitle, current, next_class, delta_time, day.sidebar, duty)
 
         if next_class is None:
-            return ScheduleState("放学", self.after_school, None, None, None, day.sidebar)
+            return ScheduleState("放学", self.after_school, None, None, None, day.sidebar, duty)
 
         title = current.name or ("早上好" if pointer_next == 0 else "课间")
         delta_time = next_class.start - now_value
         subtitle = f"{countdown_text(delta_time)}后{next_class.name}"
-        return ScheduleState(title, subtitle, None, next_class, delta_time, day.sidebar)
+        return ScheduleState(title, subtitle, None, next_class, delta_time, day.sidebar, duty)

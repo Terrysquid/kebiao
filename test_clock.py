@@ -1,11 +1,12 @@
+from dataclasses import replace
 from datetime import datetime
 import os
 from pathlib import Path
 import unittest
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter
-from classic_clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, number_to_time
-from classic_view import draw_view, subtitle_band
+from clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, number_to_time
+from view import draw_view, subtitle_band
 from config import load_config
 from schedule import Schedule
 
@@ -57,6 +58,8 @@ class RenderingTest(unittest.TestCase):
         config = load_config(EXAMPLE)
         schedule = Schedule(config)
         now = datetime(2026, 9, 9, 10, 15)
+        state = schedule.at(now)
+        note = "模拟时间  " + config["display"]["note"]
         for width, height in [(1366, 768), (1440, 960), (1920, 1080), (3840, 2160)]:
             size = QSize(width, height)
             blank = QImage(size, QImage.Format_RGB32)
@@ -68,9 +71,18 @@ class RenderingTest(unittest.TestCase):
                 with self.subTest(screen=size, side=side):
                     canvas = QImage(size, QImage.Format_RGB32)
                     with QPainter(canvas) as painter:
-                        draw_view(painter, size, clock_text(now), schedule.at(now), side, config["display"]["note"])
+                        draw_view(painter, size, clock_text(now), state, side, note)
                     used, free = (left, right) if side == "left" else (right, left)
-                    self.assertEqual(canvas.copy(free), blank.copy(free))
+                    without = QImage(size, QImage.Format_RGB32)
+                    with QPainter(without) as painter:
+                        draw_view(painter, size, clock_text(now), replace(state, duty=()), side, note)
+                    self.assertEqual(without.copy(free), blank.copy(free))
+                    self.assertNotEqual(canvas.copy(free), without.copy(free))
+                    x = width - width // 3 if side == "left" else 0
+                    with QPainter(without) as painter:
+                        region = QRect(x, 0, width // 3, height // 3)
+                        painter.drawImage(region, canvas, region)
+                    self.assertEqual(canvas, without)
                     for region in (used, title, subtitle_band(size), clock_band(size)):
                         self.assertNotEqual(canvas.copy(region), blank.copy(region))
 

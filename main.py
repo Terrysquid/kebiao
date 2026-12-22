@@ -10,8 +10,8 @@ from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
-from classic_clock import BGCOLOR, clock_band, clock_text
-from classic_view import draw_view, subtitle_band
+from clock import BGCOLOR, clock_band, clock_text
+from view import draw_view, subtitle_band
 from config import Config, DEFAULT_PATH, load_config
 from schedule import Schedule
 
@@ -109,7 +109,8 @@ class Surface(QWidget):
         self.text = clock_text(now)
         previous = self.state
         self.state = self.schedule.at(now)
-        if previous is None or self.state.title != previous.title or self.state.sidebar != previous.sidebar:
+        if (previous is None or self.state.title != previous.title or
+                self.state.sidebar != previous.sidebar or self.state.duty != previous.duty):
             self.update()
         else:
             self.update(clock_band(self.size()))
@@ -120,7 +121,7 @@ class Surface(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         note = self.note
         if self.start is not None:
-            note = "模拟时间"
+            note = "模拟时间  " + note
         with QPainter(self) as painter:
             draw_view(painter, self.size(), self.text, self.state, self.side, note)
 

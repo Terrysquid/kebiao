@@ -1,6 +1,6 @@
 # Kebiao 5.0
 
-教室白板用的 Windows 桌面课表。当前显示日期、时钟、当天课表、当前课程和倒计时。
+教室白板用的 Windows 桌面课表。当前显示日期、时钟、当天课表、当前课程、倒计时和本周值日生。
 
 ## 运行与退出
 
@@ -8,9 +8,9 @@
 
 右击托盘图标选“模拟时间…”，填入 `2026-09-07 08:39:55`，五秒后画面会从上课切换到课间。选“跟随系统时间”回到现在。模拟只影响课表，退出后自动清除。
 
-`workerw_demo.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
+`main.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
 
-`classic_clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。以 1920 × 1080 下的字号 40、顶部坐标 100 为基准缩放。时钟和课表共用旧版的 `number_to_time()`。
+`clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。以 1920 × 1080 下的字号 40、顶部坐标 100 为基准缩放。时钟和课表共用旧版的 `number_to_time()`。
 
 ## 配置
 
@@ -35,9 +35,9 @@
 
 第一节课前的空白显示“早上好”，课间空白显示“课间”。最后一节结束即显示“放学”，即使后面还有休息时段，也不跨天倒计时。全天无课时显示“周末”或“休息”，指定放假时优先显示“放假”。
 
-`display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。其余字段已支持配置校验，展示和管理功能待接入。
+`display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。
 
-- `duty` 按每周一的日期分组，每项记录星期、任务和姓名。
+- `duty` 以当周周一的日期分组。`day` 是全天值日的星期，`task` 是周五大扫除的分工，`name` 是同学姓名。整周名单按填写顺序显示在课表另一侧，调课不改变名单。未排班的周留空。可模拟 `2026-09-07` 查看示例。
 - `homework` 和 `notices` 分别存放作业与告示，每行一项。
 - `birthdays` 保存月日、姓名、弹出时间和时长，允许多人同日。`remote` 预留远程管理开关。示例中两项均关闭。
 
@@ -80,13 +80,13 @@ print(state.title, state.subtitle)
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m unittest -v
-.\.venv\Scripts\python.exe .\workerw_demo.py
+.\.venv\Scripts\python.exe .\main.py
 ```
 
 先退出演示再打包。自检会短暂显示课表，检查窗口层级、尺寸、输入样式、底色和时钟变化，然后自动退出。
 
 ```powershell
-.\.venv\Scripts\python.exe .\workerw_demo.py --check
-.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" .\workerw_demo.py
+.\.venv\Scripts\python.exe .\main.py --check
+.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" .\main.py
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

@@ -139,6 +139,32 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(self.at(8, "00:00").next_class.name, "物化生")
         self.assertEqual(self.at(7, "08:00").title, "BM SL")
 
+    def test_weekly_duty(self) -> None:
+        rows = ("第一大组/周一：同学甲", "第二大组/周二：同学乙",
+                "第三大组/周三：同学丙", "擦黑板、收拾讲台/周四：同学丁")
+        self.assertEqual(self.at(6, "23:59:59").duty, ())
+        for day in range(7, 14):
+            with self.subTest(day=day):
+                self.assertEqual(self.at(day, "00:00").duty, rows)
+                self.assertEqual(self.at(day, "08:00").duty, rows)
+                self.assertEqual(self.at(day, "23:59:59").duty, rows)
+        self.assertEqual(self.at(14, "00:00").duty, ())
+
+    def test_duty_across_year_and_overrides(self) -> None:
+        self.config["duty"] = {
+            "2026-12-28": [{"day": "sat", "task": "讲台", "name": "甲"}],
+            "2027-01-04": [{"day": "mon", "task": "扫地", "name": "乙"}],
+            "2027-01-11": []
+        }
+        self.config["overrides"] = {"2027-01-01": "holiday", "2027-01-03": "wed"}
+        schedule = Schedule(self.config)
+        self.assertEqual(schedule.at(datetime(2027, 1, 1)).duty, ("讲台/周六：甲",))
+        self.assertEqual(schedule.at(datetime(2027, 1, 3, 23, 59, 59)).duty, ("讲台/周六：甲",))
+        self.assertEqual(schedule.at(datetime(2027, 1, 4)).duty, ("扫地/周一：乙",))
+        self.assertEqual(schedule.at(datetime(2027, 1, 11)).duty, ())
+        del self.config["duty"]
+        self.assertEqual(Schedule(self.config).at(datetime(2027, 1, 1)).duty, ())
+
     def test_empty_day_and_null_gap(self) -> None:
         self.config["week"]["mon"] = [None] * len(self.config["periods"])
         self.config["week"]["tue"][2] = None
