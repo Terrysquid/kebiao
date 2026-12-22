@@ -5,8 +5,8 @@ from pathlib import Path
 import unittest
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter
-from clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, number_to_time
-from view import draw_view, subtitle_band
+from clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
+from view import draw_birthday, draw_view, subtitle_band
 from config import load_config
 from schedule import Schedule
 
@@ -59,7 +59,7 @@ class RenderingTest(unittest.TestCase):
         schedule = Schedule(config)
         now = datetime(2026, 9, 9, 10, 15)
         state = schedule.at(now)
-        note = "模拟时间  " + config["display"]["note"]
+        note = "模拟时间"
         for width, height in [(1366, 768), (1440, 960), (1920, 1080), (3840, 2160)]:
             size = QSize(width, height)
             blank = QImage(size, QImage.Format_RGB32)
@@ -85,6 +85,48 @@ class RenderingTest(unittest.TestCase):
                     self.assertEqual(canvas, without)
                     for region in (used, title, subtitle_band(size), clock_band(size)):
                         self.assertNotEqual(canvas.copy(region), blank.copy(region))
+
+    def test_classic_layout(self) -> None:
+        config = load_config(EXAMPLE)
+        self.assertEqual(config["display"]["note"], "Survive in IB!")
+        self.assertEqual(config["display"]["schedule_side"], "left")
+        self.assertEqual(config["extra_text"], [])
+        now = datetime(2026, 9, 9, 10, 15)
+        state = Schedule(config).at(now)
+        for note in (config["display"]["note"], "模拟时间"):
+            with self.subTest(note=note):
+                canvas = QImage(1920, 1080, QImage.Format_RGB32)
+                with QPainter(canvas) as painter:
+                    draw_view(painter, canvas.size(), clock_text(now), state, "left", note, tuple(config["extra_text"]))
+                expected = QImage(canvas.size(), QImage.Format_RGB32)
+                expected.fill(QColor(BGCOLOR))
+                with QPainter(expected) as painter:
+                    draw_text(painter, 1920, 100, clock_text(now), 40)
+                    draw_text(painter, 1920, 160, note, 60)
+                    draw_text(painter, 1920, 350, state.title, 200)
+                    draw_text(painter, 1920, 600, state.subtitle, 120)
+                for region in (QRect(600, 80, 720, 180), QRect(384, 300, 1152, 520)):
+                    self.assertEqual(canvas.copy(region), expected.copy(region))
+
+    def test_birthday_view(self) -> None:
+        for width, height in [(1920, 1080), (1440, 960), (1366, 768)]:
+            with self.subTest(screen=(width, height)):
+                def render(names: tuple[str, ...]) -> QImage:
+                    image = QImage(width, height, QImage.Format_RGB32)
+                    with QPainter(image) as painter:
+                        draw_birthday(painter, image.size(), names)
+                    return image
+
+                single = render(("同学甲",))
+                group = render(("同学甲", "同学乙", "同学丙", "同学丁"))
+                self.assertNotEqual(single, group)
+                lower = QRect(0, height // 3, width, height // 2)
+                self.assertEqual(single.copy(lower), group.copy(lower))
+                self.assertNotEqual(single.pixelColor(width // 2, height * 2 // 3), QColor("#f6f6f6"))
+                edge = QRect(0, 0, width // 30, height)
+                self.assertEqual(single.copy(edge), group.copy(edge))
+                self.assertEqual(single.copy(edge.translated(width - edge.width(), 0)),
+                                 group.copy(edge.translated(width - edge.width(), 0)))
 
     def test_extra_text(self) -> None:
         now = datetime(2026, 9, 7, 8)

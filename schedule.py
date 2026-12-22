@@ -73,9 +73,30 @@ class Schedule:
             self.duty[date.fromisoformat(monday)] = tuple(
                 f"{item['task']}/周{DAY_NAMES[item['day']]}：{item['name']}" for item in tasks
             )
+        birthdays = config.get("birthdays", {})
+        self.birthdays = {}
+        if birthdays.get("enabled"):
+            start = time.fromisoformat(birthdays["time"])
+            self.birthday_start = timedelta(seconds=time_to_number(start))
+            self.birthday_duration = birthdays["duration_minutes"] * 60
+            for student in birthdays["students"]:
+                self.birthdays.setdefault(student["date"], []).append(student["name"])
         display = config.get("display", {})
+        self.note = display.get("note", "")
         self.in_class = display.get("in_class", "time_range")
         self.after_school = display.get("after_school", "没课了")
+
+    def note_at(self, now: datetime) -> str:
+        names = self.birthdays.get(now.strftime("%m-%d"))
+        return "、".join(names) + " 生日快乐！" if names else self.note
+
+    def birthday_at(self, now: datetime) -> tuple[str, ...]:
+        if not self.birthdays:
+            return ()
+        shifted = now - self.birthday_start
+        if time_to_number(shifted) >= self.birthday_duration:
+            return ()
+        return tuple(self.birthdays.get(shifted.strftime("%m-%d"), ()))
 
     def at(self, now: datetime) -> ScheduleState:
         monday = now.date() - timedelta(days=now.weekday())

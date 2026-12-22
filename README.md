@@ -10,7 +10,9 @@
 
 `main.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
 
-`clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。以 1920 × 1080 下的字号 40、顶部坐标 100 为基准缩放。时钟和课表共用旧版的 `number_to_time()`。
+`clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。时钟和课表共用旧版的 `number_to_time()`。
+
+排版以 1920 × 1080 为基准。时钟、课表和值日生字号为 40，侧栏距边缘 20 像素，每行间隔 5 像素。时钟、提示语、主标题和副标题的纵坐标分别为 100、160、350、600，字号分别为 40、60、200、120。旧版 `GIANTSIZE = 400` 仅用于已停用的考试倒计时。
 
 ## 配置
 
@@ -35,11 +37,12 @@
 
 第一节课前的空白显示“早上好”，课间空白显示“课间”。最后一节结束即显示“放学”，即使后面还有休息时段，也不跨天倒计时。全天无课时显示“周末”或“休息”，指定放假时优先显示“放假”。
 
-`display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。
+`display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示，示例为 `Survive in IB!`，模拟时只显示“模拟时间”。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。
 
 - `duty` 以当周周一的日期分组。`day` 是全天值日的星期，`task` 是周五大扫除的分工，`name` 是同学姓名。整周名单按填写顺序显示在课表另一侧，调课不改变名单。未排班的周留空。可模拟 `2026-09-07` 查看示例。
 - `extra_text` 按列表顺序显示在值日生下方。未排班时从该侧顶部开始。每项一行，`""` 留空一行，不自动换行。标题、日期和分隔线都可以自己写。填 `[]` 或省略此项即可隐藏。
-- `birthdays` 保存月日、姓名、弹出时间和时长，允许多人同日。`remote` 预留远程管理开关。示例中两项均关闭。
+- `birthdays` 开启时，生日当天时钟下方会显示“同学甲、同学乙 生日快乐！”，次日零点恢复 `display.note`。模拟时这行仍只显示“模拟时间”。到设定时间，生日画面会临时替换课表。示例中两位同学同在 9 月 9 日过生日，模拟到 `2026-09-09 07:59:55` 可看到祝福，五秒后自动切回课表。时间从 `time` 起算，持续 `duration_minutes` 分钟，中途开机只显示剩余时间。将 `enabled` 设为 `false` 可关闭。请用本机配置保存真实名单，每人只需姓名和 `MM-DD` 格式的月日。
+- `remote` 预留远程管理开关，示例中已关闭。
 
 ## 查询课表
 
@@ -83,10 +86,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe .\main.py
 ```
 
-先退出演示再打包。自检会短暂显示课表，检查窗口层级、尺寸、输入样式、底色和时钟变化，然后自动退出。
+先退出演示再打包。自检会短暂显示当前画面，检查窗口层级、尺寸、输入样式、背景和计时，然后自动退出。
 
 ```powershell
 .\.venv\Scripts\python.exe .\main.py --check
-.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" .\main.py
+.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets\hbd.png:assets" .\main.py
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

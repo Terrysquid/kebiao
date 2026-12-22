@@ -13,9 +13,12 @@ def clock_text(now: datetime) -> str:
     now_value = time_to_number(now)
     return f"{now.year}/{now.month}/{now.day} {number_to_time(now_value)}:{now.second:02d}"
 
-def clock_size(screen: QSize) -> int:
+def scaled(screen: QSize, pixels: int) -> int:
     scale = min(screen.width() / 1920, screen.height() / 1080)
-    return max(1, round(SMALLSIZE * scale))
+    return max(1, round(pixels * scale))
+
+def clock_size(screen: QSize) -> int:
+    return scaled(screen, SMALLSIZE)
 
 def clock_band(screen: QSize) -> QRect:
     y = round(SMALLPOS * screen.height() / 1080)

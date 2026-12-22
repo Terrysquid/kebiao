@@ -63,14 +63,9 @@
       {"day": "thu", "task": "擦黑板、收拾讲台", "name": "同学丁"}
     ]
   },
-  "extra_text": [
-    "数学：完成第 15 页第 2、6、7 题",
-    "英语：阅读第二章",
-    "",
-    "周五班会请带好社团报名表"
-  ],
+  "extra_text": [],
   "birthdays": {
-    "enabled": false,
+    "enabled": true,
     "time": "07:45",
     "duration_minutes": 15,
     "students": [
@@ -83,7 +78,7 @@
     "schedule_side": "left",
     "in_class": "time_range",
     "after_school": "没课了",
-    "note": "下方倒计时仅供参考，请以实际打铃时间为准"
+    "note": "Survive in IB!"
   },
   "remote": {
     "enabled": false

@@ -139,6 +139,47 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(self.at(8, "00:00").next_class.name, "物化生")
         self.assertEqual(self.at(7, "08:00").title, "BM SL")
 
+    def test_birthday_note(self) -> None:
+        self.config["display"]["note"] = "早安"
+        schedule = Schedule(self.config)
+        greeting = "同学甲、同学乙 生日快乐！"
+        self.assertEqual(schedule.note_at(datetime(2026, 9, 8, 23, 59, 59)), "早安")
+        self.assertEqual(schedule.note_at(datetime(2026, 9, 9)), greeting)
+        self.assertEqual(schedule.note_at(datetime(2026, 9, 9, 8)), greeting)
+        self.assertEqual(schedule.note_at(datetime(2026, 9, 9, 23, 59, 59)), greeting)
+        self.assertEqual(schedule.note_at(datetime(2026, 9, 10)), "早安")
+
+    def test_birthday_window(self) -> None:
+        names = ("同学甲", "同学乙")
+        self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 7, 44, 59)), ())
+        for minute in (45, 50, 59):
+            self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 7, minute)), names)
+        self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 8)), ())
+        self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 10, 7, 45)), ())
+        self.assertEqual(self.schedule.birthday_at(datetime(2027, 9, 9, 7, 59, 59)), names)
+
+    def test_disabled_and_empty_birthdays(self) -> None:
+        now = datetime(2026, 9, 9, 7, 45)
+        self.config["birthdays"]["enabled"] = False
+        schedule = Schedule(self.config)
+        self.assertEqual(schedule.birthday_at(now), ())
+        self.assertEqual(schedule.note_at(now), self.config["display"]["note"])
+        self.config["birthdays"].update(enabled=True, students=[])
+        self.assertEqual(Schedule(self.config).birthday_at(now), ())
+        del self.config["birthdays"]
+        self.assertEqual(Schedule(self.config).birthday_at(now), ())
+
+    def test_birthday_across_midnight(self) -> None:
+        self.config["birthdays"].update(time="23:55", duration_minutes=10,
+                                        students=[{"name": "甲", "date": "02-29"}])
+        schedule = Schedule(self.config)
+        self.assertEqual(schedule.note_at(datetime(2028, 2, 29)), "甲 生日快乐！")
+        self.assertEqual(schedule.note_at(datetime(2028, 3, 1)), self.config["display"]["note"])
+        self.assertEqual(schedule.birthday_at(datetime(2028, 2, 29, 23, 55)), ("甲",))
+        self.assertEqual(schedule.birthday_at(datetime(2028, 3, 1, 0, 4, 59)), ("甲",))
+        self.assertEqual(schedule.birthday_at(datetime(2028, 3, 1, 0, 5)), ())
+        self.assertEqual(schedule.birthday_at(datetime(2027, 3, 1, 0, 1)), ())
+
     def test_weekly_duty(self) -> None:
         rows = ("第一大组/周一：同学甲", "第二大组/周二：同学乙",
                 "第三大组/周三：同学丙", "擦黑板、收拾讲台/周四：同学丁")

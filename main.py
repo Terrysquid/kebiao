@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
 from clock import BGCOLOR, clock_band, clock_text
-from view import draw_view, subtitle_band
+from view import draw_birthday, draw_view, subtitle_band
 from config import Config, DEFAULT_PATH, load_config
 from schedule import Schedule
 
@@ -80,9 +80,10 @@ class Surface(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setWindowTitle("Kebiao")
         self.schedule = Schedule(config)
+        self.birthday = ()
         display = config.get("display", {})
         self.side = display.get("schedule_side", "left")
-        self.note = display.get("note", "")
+        self.note = ""
         self.extra_text = tuple(config.get("extra_text", ()))
         self.elapsed = QElapsedTimer()
         self.setAttribute(Qt.WA_ShowWithoutActivating)
@@ -110,21 +111,28 @@ class Surface(QWidget):
         self.text = clock_text(now)
         previous = self.state
         self.state = self.schedule.at(now)
-        if (previous is None or self.state.title != previous.title or
-                self.state.sidebar != previous.sidebar or self.state.duty != previous.duty):
+        names = self.schedule.birthday_at(now)
+        note = self.schedule.note_at(now) if self.start is None else "模拟时间"
+        if previous is None or names != self.birthday or note != self.note:
+            self.birthday = names
+            self.note = note
             self.update()
-        else:
-            self.update(clock_band(self.size()))
-            if self.state.subtitle != previous.subtitle:
-                self.update(subtitle_band(self.size()))
+        elif not names:
+            if (self.state.title != previous.title or self.state.sidebar != previous.sidebar or
+                    self.state.duty != previous.duty):
+                self.update()
+            else:
+                self.update(clock_band(self.size()))
+                if self.state.subtitle != previous.subtitle:
+                    self.update(subtitle_band(self.size()))
         self.clock_timer.start(1000 - now.microsecond // 1000)
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        note = self.note
-        if self.start is not None:
-            note = "模拟时间  " + note
         with QPainter(self) as painter:
-            draw_view(painter, self.size(), self.text, self.state, self.side, note, self.extra_text)
+            if self.birthday:
+                draw_birthday(painter, self.size(), self.birthday)
+                return
+            draw_view(painter, self.size(), self.text, self.state, self.side, self.note, self.extra_text)
 
     def attach(self) -> None:
         self.host, self.icons, self.wallpaper = desktop_layers()
@@ -164,8 +172,11 @@ class Surface(QWidget):
             "visible": bool(visible(h) and visible(self.host)),
             "passive": get_style(h, GWL_EXSTYLE) & PASSIVE == PASSIVE,
             "primary": size == [0, 0, metric(0), metric(1)],
-            "beige": pixels == {BGCOLOR},
         }
+        if self.birthday:
+            checks["greeting"] = not sample.isNull() and pixels != {BGCOLOR}
+        else:
+            checks["beige"] = pixels == {BGCOLOR}
         return {"mode": "raised" if self.raised else "classic", "rect": size,
                 "colors": sorted(pixels), **checks, "ok": all(checks.values())}
 
@@ -242,7 +253,8 @@ def main() -> int:
                 report["title"] = surface.state.title
                 report["subtitle"] = surface.state.subtitle
                 report["rows"] = len(surface.state.sidebar)
-                report["ticking"] = surface.text != first_text and current != first_frame
+                report["birthday"] = bool(surface.birthday)
+                report["ticking"] = surface.text != first_text and (report["birthday"] or current != first_frame)
                 report["ok"] = report["ok"] and report["ticking"]
                 message = json.dumps(report, ensure_ascii=False)
                 if sys.stdout:
