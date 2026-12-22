@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,6 +11,12 @@ Config = dict[str, Any]
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 DEFAULT_PATH = APP_DIR / "settings.json"
+
+@dataclass(frozen=True)
+class Colors:
+    background: str = "#fff5e1"
+    text: str = "#202020"
+    break_text: str = "#cfc5b1"
 
 def _check(ok: bool, field: str, message: str) -> None:
     if not ok:
@@ -92,7 +99,13 @@ def _validate_extras(config: Config) -> None:
     _check(display.get("schedule_side", "left") in ("left", "right"), "display.schedule_side", "应为 left 或 right")
     _check(display.get("in_class", "time_range") in ("time_range", "countdown"),
            "display.in_class", "应为 time_range 或 countdown")
-    for key in ("theme", "after_school", "note"):
+    colors = display.get("colors", {})
+    _check(isinstance(colors, dict), "display.colors", "应为对象")
+    for key, value in colors.items():
+        _check(key in ("background", "text", "break_text"), f"display.colors.{key}", "不是有效的颜色项")
+        _check(isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) is not None,
+               f"display.colors.{key}", "应为 #RRGGBB 格式的颜色")
+    for key in ("theme", "before_school", "after_school", "note"):
         _check(isinstance(display.get(key, ""), str), f"display.{key}", "应为文本")
 
 def validate_config(config: Config) -> None:

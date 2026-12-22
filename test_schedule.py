@@ -52,6 +52,9 @@ class ConfigTest(unittest.TestCase):
             ("overrides", {"2026-02-29": "mon"}), ("overrides", {"2026-09-07": "周一"}),
             ("duty", {"2026-09-08": []}), ("extra_text", "通知"), ("extra_text", ["通知", 1]),
             ("display", {"in_class": "no"}), ("remote", {"enabled": "否"}),
+            ("display", {"before_school": 123}), ("display", {"colors": "classic"}),
+            ("display", {"colors": {"text": "#fff"}}), ("display", {"colors": {"background": None}}),
+            ("display", {"colors": {"break_text": "#abcdefg"}}), ("display", {"colors": {"typo": "#abcdef"}}),
             ("birthdays", {"enabled": True, "time": "7:5"})
         ]
         for field, value in cases:
@@ -76,6 +79,24 @@ class ScheduleTest(unittest.TestCase):
 
     def at(self, day: int, clock: str) -> ScheduleState:
         return self.schedule.at(datetime.fromisoformat(f"2026-09-{day:02d}T{clock}"))
+
+    def test_before_school(self) -> None:
+        self.config["display"]["before_school"] = "早安"
+        self.schedule = Schedule(self.config)
+        self.assertEqual(self.at(7, "07:59:59").title, "早安")
+        self.assertEqual(self.at(7, "07:59:59").subtitle, "1秒后BM SL")
+        self.assertEqual(self.at(7, "08:00").title, "BM SL")
+        self.assertEqual(self.at(7, "08:40").title, "课间")
+        self.assertEqual(self.at(7, "20:45").title, "放学")
+        self.assertEqual(self.at(13, "07:30").title, "周末")
+        self.config["week"]["mon"][0] = "升旗仪式"
+        self.schedule = Schedule(self.config)
+        self.assertEqual(self.at(7, "07:30").title, "升旗仪式")
+
+    def test_legacy_display(self) -> None:
+        self.config["display"] = {"theme": "classic"}
+        self.schedule = Schedule(self.config)
+        self.assertEqual(self.at(7, "07:30").title, "早上好")
 
     def test_legacy_countdown(self) -> None:
         self.assertEqual(self.at(7, "07:59:59").subtitle, "1秒后BM SL")

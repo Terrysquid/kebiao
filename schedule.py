@@ -84,6 +84,7 @@ class Schedule:
         display = config.get("display", {})
         self.note = display.get("note", "")
         self.in_class = display.get("in_class", "time_range")
+        self.before_school = display.get("before_school", "早上好")
         self.after_school = display.get("after_school", "没课了")
 
     def note_at(self, now: datetime) -> str:
@@ -127,7 +128,7 @@ class Schedule:
         if next_class is None:
             return ScheduleState("放学", self.after_school, None, None, None, day.sidebar, duty)
 
-        title = current.name or ("早上好" if pointer_next == 0 else "课间")
+        title = current.name or (self.before_school if pointer_next == 0 else "课间")
         delta_time = next_class.start - now_value
         subtitle = f"{countdown_text(delta_time)}后{next_class.name}"
         return ScheduleState(title, subtitle, None, next_class, delta_time, day.sidebar, duty)

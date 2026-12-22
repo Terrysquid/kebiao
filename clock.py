@@ -1,10 +1,8 @@
 from datetime import datetime
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
+from PySide6.QtGui import QFont, QFontMetricsF, QPainter
 from schedule import number_to_time, time_to_number
 
-BGCOLOR = "#fff5e1"
-TEXTCOLOR = "#202020"
 SMALLPOS = 100
 SMALLSIZE = 40
 FONT_FAMILIES = ["STKaiti", "华文楷体", "KaiTi", "楷体", "Microsoft YaHei UI"]
@@ -35,7 +33,6 @@ def draw_text(painter: QPainter, width: int, y: int, text: str, size: int, limit
         text = metrics.elidedText(text, Qt.ElideRight, limit)
         y += (size - fitted) // 2
     painter.setFont(font)
-    painter.setPen(QColor(TEXTCOLOR))
     w = metrics.horizontalAdvance(text)
     painter.drawText(QPointF((width - w) / 2, y + font.pixelSize()), text)
 

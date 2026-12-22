@@ -74,9 +74,14 @@
     ]
   },
   "display": {
-    "theme": "classic",
+    "colors": {
+      "background": "#fff5e1",
+      "text": "#202020",
+      "break_text": "#cfc5b1"
+    },
     "schedule_side": "left",
     "in_class": "time_range",
+    "before_school": "早上好",
     "after_school": "没课了",
     "note": "Survive in IB!"
   },

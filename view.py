@@ -1,10 +1,10 @@
 from pathlib import Path
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPixmap
-from clock import BGCOLOR, FONT_FAMILIES, SMALLSIZE, TEXTCOLOR, clock_size, draw_clock, draw_text, scaled
+from clock import FONT_FAMILIES, SMALLSIZE, clock_size, draw_clock, draw_text, scaled
+from config import Colors
 from schedule import Period, ScheduleState
 
-LIGHTCOLOR = "#cfc5b1"
 SCHEDULEPOSX = 1900
 SCHEDULEPOSY = 20
 SCHEDULESPACE = 5
@@ -25,7 +25,7 @@ def sidebar_layout(screen: QSize) -> tuple[int, int, int]:
     step = scaled(screen, SMALLSIZE + SCHEDULESPACE)
     return margin, top, step
 
-def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], side: str) -> None:
+def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], side: str, colors: Colors) -> None:
     if not rows:
         return
     margin, start, step = sidebar_layout(screen)
@@ -39,7 +39,7 @@ def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], sid
         text = metrics.elidedText(row.name or "", Qt.ElideRight, limit)
         x = margin if side == "left" else screen.width() - margin - metrics.horizontalAdvance(text)
         y = start + index * step * scale + font.pixelSize()
-        painter.setPen(QColor(LIGHTCOLOR if row.is_break else TEXTCOLOR))
+        painter.setPen(QColor(colors.break_text if row.is_break else colors.text))
         painter.drawText(QPointF(x, y), text)
 
 def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str) -> tuple[int, int, int]:
@@ -63,7 +63,6 @@ def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str
     painter.translate(margin if side == "left" else screen.width() - margin, start)
     painter.scale(scale, scale)
     painter.setFont(font)
-    painter.setPen(QColor(TEXTCOLOR))
     for index, row in enumerate(rows):
         x = 0 if side == "left" else -widths[index]
         painter.drawText(QPointF(x, size + index * step), row)
@@ -105,12 +104,13 @@ def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...]) -> N
     painter.restore()
 
 def draw_view(painter: QPainter, screen: QSize, clock: str, state: ScheduleState,
-              side: str, note: str, extra_text: tuple[str, ...] = ()) -> None:
+              side: str, note: str, extra_text: tuple[str, ...] = (), colors: Colors = Colors()) -> None:
     width, height = screen.width(), screen.height()
     rows = ("值日生", *state.duty) if state.duty else ()
     rows += tuple(line for item in extra_text for line in item.split("\n"))
-    painter.fillRect(0, 0, width, height, QColor(BGCOLOR))
-    draw_sidebar(painter, screen, state.sidebar, side)
+    painter.fillRect(0, 0, width, height, QColor(colors.background))
+    draw_sidebar(painter, screen, state.sidebar, side, colors)
+    painter.setPen(QColor(colors.text))
     info_side = "right" if side == "left" else "left"
     note_limit, title_limit, subtitle_limit = draw_info(painter, screen, rows, info_side)
     draw_clock(painter, screen, clock)

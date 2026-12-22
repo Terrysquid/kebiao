@@ -5,9 +5,9 @@ from pathlib import Path
 import unittest
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter
-from clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
+from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
-from config import load_config
+from config import Colors, load_config
 from schedule import Schedule
 
 EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
@@ -40,9 +40,10 @@ class RenderingTest(unittest.TestCase):
                 band = clock_band(size)
                 self.assertEqual(band.top(), round(height * 100 / 1080))
                 canvas = QImage(size, QImage.Format_RGB32)
-                canvas.fill(QColor(BGCOLOR))
+                canvas.fill(QColor(Colors.background))
                 blank = canvas.copy()
                 with QPainter(canvas) as painter:
+                    painter.setPen(QColor(Colors.text))
                     draw_clock(painter, size, "2026/12/31 23:59:59")
                 self.assertNotEqual(canvas, blank)
                 scan = canvas.copy(band).convertToFormat(QImage.Format_Grayscale8)
@@ -63,7 +64,7 @@ class RenderingTest(unittest.TestCase):
         for width, height in [(1366, 768), (1440, 960), (1920, 1080), (3840, 2160)]:
             size = QSize(width, height)
             blank = QImage(size, QImage.Format_RGB32)
-            blank.fill(QColor(BGCOLOR))
+            blank.fill(QColor(Colors.background))
             left = QRect(0, 0, width // 5, height)
             right = QRect(width - width // 5, 0, width // 5, height)
             title = QRect(width // 5, height // 4, width * 3 // 5, height // 4)
@@ -88,6 +89,7 @@ class RenderingTest(unittest.TestCase):
 
     def test_classic_layout(self) -> None:
         config = load_config(EXAMPLE)
+        self.assertEqual(Colors(**config["display"]["colors"]), Colors())
         self.assertEqual(config["display"]["note"], "Survive in IB!")
         self.assertEqual(config["display"]["schedule_side"], "left")
         self.assertEqual(config["extra_text"], [])
@@ -99,14 +101,36 @@ class RenderingTest(unittest.TestCase):
                 with QPainter(canvas) as painter:
                     draw_view(painter, canvas.size(), clock_text(now), state, "left", note, tuple(config["extra_text"]))
                 expected = QImage(canvas.size(), QImage.Format_RGB32)
-                expected.fill(QColor(BGCOLOR))
+                expected.fill(QColor(Colors.background))
                 with QPainter(expected) as painter:
+                    painter.setPen(QColor(Colors.text))
                     draw_text(painter, 1920, 100, clock_text(now), 40)
                     draw_text(painter, 1920, 160, note, 60)
                     draw_text(painter, 1920, 350, state.title, 200)
                     draw_text(painter, 1920, 600, state.subtitle, 120)
                 for region in (QRect(600, 80, 720, 180), QRect(384, 300, 1152, 520)):
                     self.assertEqual(canvas.copy(region), expected.copy(region))
+
+    def test_custom_colors(self) -> None:
+        now = datetime(2026, 9, 9, 7, 30)
+        config = load_config(EXAMPLE)
+        config["display"]["colors"] = {"background": "#000000", "text": "#FF0000", "break_text": "#00ff00"}
+        state = Schedule(config).at(now)
+        colors = Colors(**config["display"]["colors"])
+        canvas = QImage(1920, 1080, QImage.Format_RGBA8888)
+        with QPainter(canvas) as painter:
+            draw_view(painter, canvas.size(), clock_text(now), state, "left", "提示", ("通知",), colors)
+        self.assertEqual(canvas.pixelColor(0, 0), QColor(colors.background))
+        for region in (QRect(0, 20, 300, 135), QRect(1300, 20, 620, 270), clock_band(canvas.size()),
+                       QRect(540, 160, 840, 100), QRect(384, 350, 1152, 220), subtitle_band(canvas.size())):
+            sample = canvas.copy(region)
+            pixels = bytes(sample.constBits())
+            self.assertTrue(any(pixels[0::4]))
+            self.assertFalse(any(pixels[1::4]))
+        sample = canvas.copy(0, 155, 300, 135)
+        pixels = bytes(sample.constBits())
+        self.assertTrue(any(pixels[1::4]))
+        self.assertFalse(any(pixels[0::4]))
 
     def test_birthday_view(self) -> None:
         for width, height in [(1920, 1080), (1440, 960), (1366, 768)]:

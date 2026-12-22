@@ -10,9 +10,9 @@ from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
-from clock import BGCOLOR, clock_band, clock_text
+from clock import clock_band, clock_text
 from view import draw_birthday, draw_view, subtitle_band
-from config import Config, DEFAULT_PATH, load_config
+from config import Colors, Config, DEFAULT_PATH, load_config
 from schedule import Schedule
 
 STOP_EVENT = r"Local\Kebiao.WorkerW.Demo.Stop"
@@ -82,6 +82,7 @@ class Surface(QWidget):
         self.schedule = Schedule(config)
         self.birthday = ()
         display = config.get("display", {})
+        self.colors = Colors(**display.get("colors", {}))
         self.side = display.get("schedule_side", "left")
         self.note = ""
         self.extra_text = tuple(config.get("extra_text", ()))
@@ -132,7 +133,7 @@ class Surface(QWidget):
             if self.birthday:
                 draw_birthday(painter, self.size(), self.birthday)
                 return
-            draw_view(painter, self.size(), self.text, self.state, self.side, self.note, self.extra_text)
+            draw_view(painter, self.size(), self.text, self.state, self.side, self.note, self.extra_text, self.colors)
 
     def attach(self) -> None:
         self.host, self.icons, self.wallpaper = desktop_layers()
@@ -174,9 +175,9 @@ class Surface(QWidget):
             "primary": size == [0, 0, metric(0), metric(1)],
         }
         if self.birthday:
-            checks["greeting"] = not sample.isNull() and pixels != {BGCOLOR}
+            checks["greeting"] = not sample.isNull() and pixels != {Colors.background}
         else:
-            checks["beige"] = pixels == {BGCOLOR}
+            checks["background"] = pixels == {self.colors.background.lower()}
         return {"mode": "raised" if self.raised else "classic", "rect": size,
                 "colors": sorted(pixels), **checks, "ok": all(checks.values())}
 
@@ -229,7 +230,7 @@ def main() -> int:
         icon = QPixmap(32, 32)
         icon.fill(QColor("#795736"))
         with QPainter(icon) as painter:
-            painter.fillRect(3, 3, 26, 26, QColor(BGCOLOR))
+            painter.fillRect(3, 3, 26, 26, QColor(Colors.background))
         tray.setIcon(QIcon(icon))
         tray.setToolTip("Kebiao · 桌面课表")
         menu.addAction("模拟时间…", lambda: simulate(surface))
