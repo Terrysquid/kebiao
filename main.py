@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButto
 from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
 from clock import clock_band, clock_text
 from view import draw_birthday, draw_view, subtitle_band
-from config import Colors, Config, DEFAULT_PATH, load_config
+from config import Colors, Config, ConfigFile
 from schedule import Schedule
 
 STOP_EVENT = r"Local\Kebiao.WorkerW.Demo.Stop"
@@ -79,14 +79,11 @@ class Surface(QWidget):
     def __init__(self, config: Config, start: datetime | None = None) -> None:
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setWindowTitle("Kebiao")
-        self.schedule = Schedule(config)
         self.birthday = ()
-        display = config.get("display", {})
-        self.colors = Colors(**display.get("colors", {}))
-        self.side = display.get("schedule_side", "left")
         self.note = ""
-        self.extra_text = tuple(config.get("extra_text", ()))
+        self.start = start
         self.elapsed = QElapsedTimer()
+        self.elapsed.start()
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.setGeometry(QApplication.primaryScreen().geometry())
@@ -94,7 +91,16 @@ class Surface(QWidget):
         self.clock_timer.setSingleShot(True)
         self.clock_timer.setTimerType(Qt.PreciseTimer)
         self.clock_timer.timeout.connect(self.tick)
-        self.set_time(start)
+        self.set_config(config)
+
+    def set_config(self, config: Config) -> None:
+        self.schedule = Schedule(config)
+        display = config.get("display", {})
+        self.colors = Colors(**display.get("colors", {}))
+        self.side = display.get("schedule_side", "left")
+        self.extra_text = tuple(config.get("extra_text", ()))
+        self.state = None
+        self.tick()
 
     def set_time(self, start: datetime | None = None) -> None:
         self.start = start
@@ -222,10 +228,8 @@ def main() -> int:
     menu = QMenu()
     surface = None
     try:
-        path = args.config or DEFAULT_PATH
-        if args.config is None and not path.exists():
-            path = Path(__file__).parent / "examples" / "settings.example.json"
-        surface = Surface(load_config(path), args.at)
+        settings = ConfigFile(args.config)
+        surface = Surface(settings.config, args.at)
         surface.attach()
         icon = QPixmap(32, 32)
         icon.fill(QColor("#795736"))
@@ -268,12 +272,14 @@ def main() -> int:
                 QMessageBox.warning(None, "Kebiao", "桌面层级或显示检查失败，已停止显示课表。")
                 app.exit(1)
 
-        def check_stop() -> None:
+        def poll() -> None:
             if wait(stop, 0) == 0 or parent_of(surface.hwnd) != surface.host:
                 app.quit()
+            elif settings.reload():
+                surface.set_config(settings.config)
 
         timer = QTimer()
-        timer.timeout.connect(check_stop)
+        timer.timeout.connect(poll)
         timer.start(500)
         QTimer.singleShot(1300, verify)
         return app.exec()

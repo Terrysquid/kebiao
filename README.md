@@ -16,7 +16,11 @@
 
 ## 配置
 
-[示例配置](examples/settings.example.json) 参考高二版作息，周三增加了两节空课。真实班级资料请保存在本机。以下五项必填。
+编辑程序同目录的 `settings.json` 并保存，桌面课表每半秒检查一次文件变化。新配置通过校验后自动生效，模拟时间会继续走。文件暂时读不到或内容有误时，课表沿用上一次有效配置，修正后再次保存即可。
+
+启动时没有 `settings.json` 会先使用[示例配置](examples/settings.example.json)，可以在运行中复制一份到程序同目录并命名为 `settings.json`。用 `--config` 指定文件时只跟踪该文件。真实班级资料请保存在本机。
+
+示例参考高二版作息，周三增加了两节空课。以下五项必填。
 
 | 字段 | 填写规则 |
 | --- | --- |
@@ -75,7 +79,7 @@ print(state.title, state.subtitle)
 
 `state.current_class` 和 `state.next_class` 分别是本节课和下一节课，缺失时为 `None`。`remaining_seconds` 表示距下课或下一节课的秒数，无倒计时时为 `None`。`sidebar` 各项包含 `name`、`start`、`end`、`is_break`，时间从当天零点按秒计算。
 
-`config.py` 提供 `validate_config(config)`、`load_config(path)` 和 `save_config(config, path)`。格式错误会抛出 `ValueError`。修改程序同目录的 `settings.json` 后重启生效。缺少此文件时使用内置示例。保存时先校验，再用同目录的临时文件替换目标。Git 忽略根目录的本机配置。
+`config.py` 提供 `validate_config(config)`、`load_config(path)` 和 `save_config(config, path)`。格式错误会抛出 `ValueError`。保存时先校验，再用同目录的临时文件替换目标。Git 忽略根目录的本机配置。
 
 ## 开发和打包
 

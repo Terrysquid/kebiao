@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from config import load_config, save_config, validate_config
+from config import ConfigFile, load_config, save_config, validate_config
 from schedule import Schedule, ScheduleState
 
 EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
@@ -19,6 +19,52 @@ class ConfigTest(unittest.TestCase):
             config["extra_text"] = ["#1", "", "换教室", "  保留空格  "]
             save_config(config, path)
             self.assertEqual(load_config(path), config)
+
+    def test_config_reload(self) -> None:
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "课表.json"
+            config = load_config(EXAMPLE)
+            save_config(config, path)
+            settings = ConfigFile(path)
+            with patch("config.load_config") as read:
+                self.assertFalse(settings.reload())
+                read.assert_not_called()
+            path.write_text('{"week":', encoding="utf-8")
+            self.assertFalse(settings.reload())
+            path.write_text('{"periods": []}', encoding="utf-8")
+            self.assertFalse(settings.reload())
+            self.assertEqual(settings.config, config)
+            config["extra_text"] = ["明天换教室"]
+            save_config(config, path)
+            with patch("config.load_config", side_effect=PermissionError):
+                self.assertFalse(settings.reload())
+            self.assertTrue(settings.reload())
+            self.assertEqual(settings.config, config)
+            save_config(config, path)
+            self.assertFalse(settings.reload())
+            config["display"]["before_school"] = "早安"
+            save_config(config, path)
+            self.assertTrue(settings.reload())
+            self.assertEqual(settings.config, config)
+
+    def test_config_created_after_startup(self) -> None:
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.json"
+            with patch("config.DEFAULT_PATH", path):
+                settings = ConfigFile()
+            self.assertEqual(settings.config, load_config(EXAMPLE))
+            with self.assertRaises(FileNotFoundError):
+                ConfigFile(path)
+            config = load_config(EXAMPLE)
+            config["display"]["note"] = "欢迎回来"
+            save_config(config, path)
+            self.assertTrue(settings.reload())
+            path.unlink()
+            self.assertFalse(settings.reload())
+            self.assertEqual(settings.config, config)
+            save_config(load_config(EXAMPLE), path)
+            self.assertTrue(settings.reload())
+            self.assertEqual(settings.config, load_config(EXAMPLE))
 
     def test_failed_save_keeps_original(self) -> None:
         config = load_config(EXAMPLE)
