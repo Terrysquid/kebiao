@@ -1,12 +1,14 @@
 # Kebiao 5.0
 
-教室白板用的 Windows 桌面课表。当前桌面演示只显示日期和时钟，课表引擎可独立查询，尚未接入桌面。
+教室白板用的 Windows 桌面课表。当前显示日期、时钟、当天课表、当前课程和倒计时。
 
 ## 运行与退出
 
-解压整个 `kebiao-clock-win-x64.zip`，保持 `kebiao-clock.exe` 与 `_internal` 在一起。双击 EXE 启动，再次双击或右击托盘图标选择“退出桌面时钟”即可退出。在仓库中请运行 `dist\kebiao-clock\kebiao-clock.exe`，`build` 下的同名文件缺少运行依赖。旧的纯色演示与时钟共用退出信号，请先关掉旧演示。
+解压整个 `kebiao-win-x64.zip`，保持 `kebiao.exe` 与 `_internal` 在一起。双击 EXE 启动，再次双击或右击托盘图标选择“退出桌面课表”即可退出。在仓库中请运行 `dist\kebiao\kebiao.exe`，`build` 下的同名文件缺少运行依赖。旧演示和新版共用退出信号，请先关掉旧演示。
 
-`workerw_demo.py` 将时钟放在主屏图标下方，每秒刷新时钟区域，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
+右击托盘图标选“模拟时间…”，填入 `2026-09-07 08:39:55`，五秒后画面会从上课切换到课间。选“跟随系统时间”回到现在。模拟只影响课表，退出后自动清除。
+
+`workerw_demo.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
 
 `classic_clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。以 1920 × 1080 下的字号 40、顶部坐标 100 为基准缩放。时钟和课表共用旧版的 `number_to_time()`。
 
@@ -33,7 +35,7 @@
 
 第一节课前的空白显示“早上好”，课间空白显示“课间”。最后一节结束即显示“放学”，即使后面还有休息时段，也不跨天倒计时。全天无课时显示“周末”或“休息”，指定放假时优先显示“放假”。
 
-可选字段中，`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。其余字段已支持配置校验，展示和管理功能待接入。
+`display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。其余字段已支持配置校验，展示和管理功能待接入。
 
 - `duty` 按每周一的日期分组，每项记录星期、任务和姓名。
 - `homework` 和 `notices` 分别存放作业与告示，每行一项。
@@ -68,7 +70,7 @@ print(state.title, state.subtitle)
 
 `state.current_class` 和 `state.next_class` 分别是本节课和下一节课，缺失时为 `None`。`remaining_seconds` 表示距下课或下一节课的秒数，无倒计时时为 `None`。`sidebar` 各项包含 `name`、`start`、`end`、`is_break`，时间从当天零点按秒计算。
 
-`config.py` 提供 `validate_config(config)`、`load_config(path)` 和 `save_config(config, path)`。格式错误会抛出 `ValueError`。默认路径为程序所在目录的 `settings.json`，首次运行不会自动生成。保存时先校验，再用同目录的临时文件替换目标。Git 忽略根目录的本机配置。
+`config.py` 提供 `validate_config(config)`、`load_config(path)` 和 `save_config(config, path)`。格式错误会抛出 `ValueError`。修改程序同目录的 `settings.json` 后重启生效。缺少此文件时使用内置示例。保存时先校验，再用同目录的临时文件替换目标。Git 忽略根目录的本机配置。
 
 ## 开发和打包
 
@@ -81,10 +83,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe .\workerw_demo.py
 ```
 
-先退出演示再打包。自检会短暂显示时钟，检查窗口层级、尺寸、输入样式、底色和时钟变化，然后自动退出。
+先退出演示再打包。自检会短暂显示课表，检查窗口层级、尺寸、输入样式、底色和时钟变化，然后自动退出。
 
 ```powershell
 .\.venv\Scripts\python.exe .\workerw_demo.py --check
-.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao-clock --specpath build .\workerw_demo.py
-.\dist\kebiao-clock\kebiao-clock.exe --check --report build\clock-check.json
+.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" .\workerw_demo.py
+.\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

@@ -1,14 +1,19 @@
+from argparse import ArgumentParser
 import ctypes as ct
 from collections.abc import Callable
 from ctypes import wintypes as w
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import sys
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QWidget
-from classic_clock import BGCOLOR, clock_band, clock_text, draw_clock
+from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
+from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
+from classic_clock import BGCOLOR, clock_band, clock_text
+from classic_view import draw_view, subtitle_band
+from config import Config, DEFAULT_PATH, load_config
+from schedule import Schedule
 
 STOP_EVENT = r"Local\Kebiao.WorkerW.Demo.Stop"
 user = ct.WinDLL("user32", use_last_error=True)
@@ -71,9 +76,14 @@ def desktop_layers() -> tuple[int, int, int]:
     raise RuntimeError("未识别桌面窗口层级，已取消显示。")
 
 class Surface(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, config: Config, start: datetime | None = None) -> None:
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
-        self.setWindowTitle("Kebiao Desktop Clock")
+        self.setWindowTitle("Kebiao")
+        self.schedule = Schedule(config)
+        display = config.get("display", {})
+        self.side = display.get("schedule_side", "left")
+        self.note = display.get("note", "")
+        self.elapsed = QElapsedTimer()
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.setGeometry(QApplication.primaryScreen().geometry())
@@ -81,19 +91,38 @@ class Surface(QWidget):
         self.clock_timer.setSingleShot(True)
         self.clock_timer.setTimerType(Qt.PreciseTimer)
         self.clock_timer.timeout.connect(self.tick)
+        self.set_time(start)
+
+    def set_time(self, start: datetime | None = None) -> None:
+        self.start = start
+        self.elapsed.start()
+        self.state = None
         self.tick()
 
+    def now(self) -> datetime:
+        if self.start is None:
+            return datetime.now()
+        return self.start + timedelta(milliseconds=self.elapsed.elapsed())
+
     def tick(self) -> None:
-        now = datetime.now()
+        now = self.now()
         self.text = clock_text(now)
-        self.update(clock_band(self.size()))
+        previous = self.state
+        self.state = self.schedule.at(now)
+        if previous is None or self.state.title != previous.title or self.state.sidebar != previous.sidebar:
+            self.update()
+        else:
+            self.update(clock_band(self.size()))
+            if self.state.subtitle != previous.subtitle:
+                self.update(subtitle_band(self.size()))
         self.clock_timer.start(1000 - now.microsecond // 1000)
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        note = self.note
+        if self.start is not None:
+            note = "模拟时间"
         with QPainter(self) as painter:
-            painter.fillRect(event.rect(), QColor(BGCOLOR))
-            if event.rect().intersects(clock_band(self.size())):
-                draw_clock(painter, self.size(), self.text)
+            draw_view(painter, self.size(), self.text, self.state, self.side, note)
 
     def attach(self) -> None:
         self.host, self.icons, self.wallpaper = desktop_layers()
@@ -126,7 +155,7 @@ class Surface(QWidget):
         sample = self.grab().toImage()
         pixels = {sample.pixelColor(x, y).name()
                   for x in (0, sample.width() // 2, sample.width() - 1)
-                  for y in (0, sample.height() // 2, sample.height() - 1)}
+                  for y in (0, sample.height() - 1)}
         checks = {
             "attached": parent_of(h) == self.host,
             "ordered": ordered,
@@ -138,8 +167,32 @@ class Surface(QWidget):
         return {"mode": "raised" if self.raised else "classic", "rect": size,
                 "colors": sorted(pixels), **checks, "ok": all(checks.values())}
 
+def simulate(surface: Surface) -> None:
+    dialog = QDialog()
+    dialog.setWindowTitle("Kebiao · 模拟时间")
+    layout = QVBoxLayout(dialog)
+    editor = QDateTimeEdit(surface.now())
+    editor.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+    editor.setCalendarPopup(True)
+    layout.addWidget(editor)
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons.button(QDialogButtonBox.Ok).setText("开始模拟")
+    buttons.button(QDialogButtonBox.Cancel).setText("取消")
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    if dialog.exec() == QDialog.Accepted:
+        surface.set_time(editor.dateTime().toPython().replace(microsecond=0))
+
 def main() -> int:
-    checking = "--check" in sys.argv
+    parser = ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--at", type=datetime.fromisoformat)
+    args = parser.parse_args()
+    checking = args.check
     stop = create_event(None, True, False, STOP_EVENT)
     if not stop:
         raise ct.WinError(ct.get_last_error())
@@ -151,22 +204,31 @@ def main() -> int:
 
     app = QApplication([sys.argv[0]])
     app.setQuitOnLastWindowClosed(False)
-    surface = Surface()
     tray = QSystemTrayIcon()
     menu = QMenu()
+    surface = None
     try:
+        path = args.config or DEFAULT_PATH
+        if args.config is None and not path.exists():
+            path = Path(__file__).parent / "examples" / "settings.example.json"
+        surface = Surface(load_config(path), args.at)
         surface.attach()
         icon = QPixmap(32, 32)
         icon.fill(QColor("#795736"))
         with QPainter(icon) as painter:
             painter.fillRect(3, 3, 26, 26, QColor(BGCOLOR))
         tray.setIcon(QIcon(icon))
-        tray.setToolTip("Kebiao · 桌面时钟（右键退出）")
-        menu.addAction("退出桌面时钟", app.quit)
+        tray.setToolTip("Kebiao · 桌面课表")
+        menu.addAction("模拟时间…", lambda: simulate(surface))
+        menu.addAction("跟随系统时间", lambda: surface.set_time())
+        menu.addSeparator()
+        menu.addAction("退出桌面课表", app.quit)
         tray.setContextMenu(menu)
         tray.show()
 
         if checking:
+            if args.snapshot and not surface.grab().save(str(args.snapshot)):
+                raise OSError("无法保存预览图")
             first_text = surface.text
             first_frame = surface.grab(clock_band(surface.size())).toImage()
 
@@ -175,17 +237,20 @@ def main() -> int:
             if checking:
                 current = surface.grab(clock_band(surface.size())).toImage()
                 report["clock"] = surface.text
+                report["title"] = surface.state.title
+                report["subtitle"] = surface.state.subtitle
+                report["rows"] = len(surface.state.sidebar)
                 report["ticking"] = surface.text != first_text and current != first_frame
                 report["ok"] = report["ok"] and report["ticking"]
                 message = json.dumps(report, ensure_ascii=False)
                 if sys.stdout:
                     print(message, flush=True)
-                if "--report" in sys.argv:
-                    Path(sys.argv[sys.argv.index("--report") + 1]).write_text(message, encoding="utf-8")
+                if args.report:
+                    args.report.write_text(message, encoding="utf-8")
                 app.exit(0 if report["ok"] else 1)
             elif not report["ok"]:
                 surface.hide()
-                QMessageBox.warning(None, "Kebiao", "桌面层级或显示检查失败，已停止演示。")
+                QMessageBox.warning(None, "Kebiao", "桌面层级或显示检查失败，已停止显示课表。")
                 app.exit(1)
 
         def check_stop() -> None:
@@ -197,14 +262,15 @@ def main() -> int:
         timer.start(500)
         QTimer.singleShot(1300, verify)
         return app.exec()
-    except (OSError, RuntimeError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         if checking:
             raise
         QMessageBox.warning(None, "Kebiao", str(error))
         return 1
     finally:
         tray.hide()
-        surface.close()
+        if surface is not None:
+            surface.close()
         close(stop)
 
 if __name__ == "__main__":

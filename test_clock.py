@@ -2,9 +2,14 @@ from datetime import datetime
 import os
 from pathlib import Path
 import unittest
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter
 from classic_clock import BGCOLOR, clock_band, clock_size, clock_text, draw_clock, number_to_time
+from classic_view import draw_view, subtitle_band
+from config import load_config
+from schedule import Schedule
+
+EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
 
 class TimeTest(unittest.TestCase):
     def test_time_labels(self) -> None:
@@ -47,6 +52,43 @@ class RenderingTest(unittest.TestCase):
                 with QPainter(canvas) as painter:
                     painter.fillRect(band, blank.pixelColor(0, 0))
                 self.assertEqual(canvas, blank)
+
+    def test_daily_view(self) -> None:
+        config = load_config(EXAMPLE)
+        schedule = Schedule(config)
+        now = datetime(2026, 9, 9, 10, 15)
+        for width, height in [(1366, 768), (1440, 960), (1920, 1080), (3840, 2160)]:
+            size = QSize(width, height)
+            blank = QImage(size, QImage.Format_RGB32)
+            blank.fill(QColor(BGCOLOR))
+            left = QRect(0, 0, width // 5, height)
+            right = QRect(width - width // 5, 0, width // 5, height)
+            title = QRect(width // 5, height // 4, width * 3 // 5, height // 4)
+            for side in ("left", "right"):
+                with self.subTest(screen=size, side=side):
+                    canvas = QImage(size, QImage.Format_RGB32)
+                    with QPainter(canvas) as painter:
+                        draw_view(painter, size, clock_text(now), schedule.at(now), side, config["display"]["note"])
+                    used, free = (left, right) if side == "left" else (right, left)
+                    self.assertEqual(canvas.copy(free), blank.copy(free))
+                    for region in (used, title, subtitle_band(size), clock_band(size)):
+                        self.assertNotEqual(canvas.copy(region), blank.copy(region))
+
+    def test_partial_repaint(self) -> None:
+        schedule = Schedule(load_config(EXAMPLE))
+        size = QSize(1920, 1080)
+        canvas = QImage(size, QImage.Format_RGB32)
+        expected = QImage(size, QImage.Format_RGB32)
+        before = datetime(2026, 9, 7, 9, 28, 59)
+        after = datetime(2026, 9, 7, 9, 29)
+        with QPainter(canvas) as painter:
+            draw_view(painter, size, clock_text(before), schedule.at(before), "left", "")
+            for region in (clock_band(size), subtitle_band(size)):
+                painter.setClipRect(region)
+                draw_view(painter, size, clock_text(after), schedule.at(after), "left", "")
+        with QPainter(expected) as painter:
+            draw_view(painter, size, clock_text(after), schedule.at(after), "left", "")
+        self.assertEqual(canvas, expected)
 
 if __name__ == "__main__":
     unittest.main()
