@@ -86,20 +86,56 @@ class RenderingTest(unittest.TestCase):
                     for region in (used, title, subtitle_band(size), clock_band(size)):
                         self.assertNotEqual(canvas.copy(region), blank.copy(region))
 
+    def test_extra_text(self) -> None:
+        now = datetime(2026, 9, 7, 8)
+        state = Schedule(load_config(EXAMPLE)).at(now)
+        size = QSize(1920, 1080)
+
+        def render(lines: tuple[str, ...], side: str = "left", duty: bool = True) -> QImage:
+            canvas = QImage(size, QImage.Format_RGB32)
+            with QPainter(canvas) as painter:
+                current = state if duty else replace(state, duty=())
+                draw_view(painter, size, clock_text(now), current, side, "", lines)
+            return canvas
+
+        first = QRect(1280, 255, 640, 30)
+        gap = first.translated(0, 45)
+        last = gap.translated(0, 45)
+        empty = render(())
+        full = render(("#1", "", "换教室"))
+        self.assertEqual(full.copy(1280, 0, 640, 245), empty.copy(1280, 0, 640, 245))
+        self.assertNotEqual(full.copy(first), empty.copy(first))
+        self.assertEqual(full.copy(gap), empty.copy(gap))
+        self.assertNotEqual(full.copy(last), empty.copy(last))
+        self.assertEqual(full, render(("#1\n\n换教室",)))
+        self.assertNotEqual(full.copy(first), render(("换教室",)).copy(first))
+        self.assertEqual(render(("",)), empty)
+        for side in ("left", "right"):
+            x = 1280 if side == "left" else 0
+            blank = render((), side, False)
+            text = render(("换教室",), side, False)
+            self.assertNotEqual(text.copy(x, 20, 640, 45), blank.copy(x, 20, 640, 45))
+            self.assertEqual(text.copy(x, 80, 640, 1000), blank.copy(x, 80, 640, 1000))
+            long_line = render(("", "", "", "周五班会请带好社团报名表"), side)
+            original = render((), side)
+            self.assertNotEqual(long_line.copy(x, 380, 640, 45), original.copy(x, 380, 640, 45))
+            self.assertEqual(long_line.copy(x, 440, 640, 200), original.copy(x, 440, 640, 200))
+
     def test_partial_repaint(self) -> None:
         schedule = Schedule(load_config(EXAMPLE))
         size = QSize(1920, 1080)
         canvas = QImage(size, QImage.Format_RGB32)
         expected = QImage(size, QImage.Format_RGB32)
+        lines = ("通知", "", "今天换教室", "请提前五分钟到场")
         before = datetime(2026, 9, 7, 9, 28, 59)
         after = datetime(2026, 9, 7, 9, 29)
         with QPainter(canvas) as painter:
-            draw_view(painter, size, clock_text(before), schedule.at(before), "left", "")
+            draw_view(painter, size, clock_text(before), schedule.at(before), "left", "", lines)
             for region in (clock_band(size), subtitle_band(size)):
                 painter.setClipRect(region)
-                draw_view(painter, size, clock_text(after), schedule.at(after), "left", "")
+                draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines)
         with QPainter(expected) as painter:
-            draw_view(painter, size, clock_text(after), schedule.at(after), "left", "")
+            draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines)
         self.assertEqual(canvas, expected)
 
 if __name__ == "__main__":

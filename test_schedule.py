@@ -16,7 +16,7 @@ class ConfigTest(unittest.TestCase):
             save_config(config, path)
             self.assertEqual(load_config(path), config)
             self.assertIn("午休", path.read_text(encoding="utf-8"))
-            config["notices"] = ["换教室"]
+            config["extra_text"] = ["#1", "", "换教室", "  保留空格  "]
             save_config(config, path)
             self.assertEqual(load_config(path), config)
 
@@ -50,7 +50,7 @@ class ConfigTest(unittest.TestCase):
             ("periods", ["00:00", "00:00"]), ("periods", ["00:00", "24:00"]),
             ("week", {}), ("breaks", [None]), ("visible_breaks", ["数学"]),
             ("overrides", {"2026-02-29": "mon"}), ("overrides", {"2026-09-07": "周一"}),
-            ("duty", {"2026-09-08": []}), ("notices", "通知"), ("homework", [1]),
+            ("duty", {"2026-09-08": []}), ("extra_text", "通知"), ("extra_text", ["通知", 1]),
             ("display", {"in_class": "no"}), ("remote", {"enabled": "否"}),
             ("birthdays", {"enabled": True, "time": "7:5"})
         ]

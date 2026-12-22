@@ -83,6 +83,7 @@ class Surface(QWidget):
         display = config.get("display", {})
         self.side = display.get("schedule_side", "left")
         self.note = display.get("note", "")
+        self.extra_text = tuple(config.get("extra_text", ()))
         self.elapsed = QElapsedTimer()
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_OpaquePaintEvent)
@@ -123,7 +124,7 @@ class Surface(QWidget):
         if self.start is not None:
             note = "模拟时间  " + note
         with QPainter(self) as painter:
-            draw_view(painter, self.size(), self.text, self.state, self.side, note)
+            draw_view(painter, self.size(), self.text, self.state, self.side, note, self.extra_text)
 
     def attach(self) -> None:
         self.host, self.icons, self.wallpaper = desktop_layers()

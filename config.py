@@ -57,9 +57,8 @@ def _validate_schedule(config: Config) -> None:
         _check(target in DAYS or target == "holiday", f"overrides.{day}", "应为星期缩写或 holiday")
 
 def _validate_extras(config: Config) -> None:
-    for key in ("homework", "notices"):
-        lines = config.get(key, [])
-        _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), key, "应为文本列表")
+    lines = config.get("extra_text", [])
+    _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "extra_text", "应为文本列表")
 
     duty = config.get("duty", {})
     _check(isinstance(duty, dict), "duty", "应按周一日期分组")
