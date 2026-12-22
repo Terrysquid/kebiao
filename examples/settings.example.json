@@ -1,0 +1,87 @@
+{
+  "periods": [
+    "00:00", "08:00", "08:40", "08:45", "09:25",
+    "09:35", "10:15", "10:20", "11:00", "11:05", "11:45",
+    "12:45", "13:25", "13:30", "14:10", "14:15", "14:55",
+    "15:00", "15:40", "15:45", "16:25", "18:00", "20:45"
+  ],
+  "week": {
+    "mon": [
+      null, "BM SL", "课间", "BM SL", "升旗仪式",
+      "L&L HL", "课间", "L&L HL", "课间", "Econ HL", "午休",
+      "艺术", "课间", "MAI HL", "课间", "Chem HL", "课间",
+      "EB SL", "课间", "EB SL", "晚餐", "晚自习", null
+    ],
+    "tue": [
+      null, "物化生", "课间", "物化生", "课间",
+      "Econ HL", "课间", "思政", "课间", "TOK", "午休",
+      "EB SL", "课间", "MAI HL", "课间", "体育", "课间",
+      "L&L HL", "课间", "TOK", "晚餐", "晚自习", null
+    ],
+    "wed": [
+      null, "MAI HL", "课间", "MAI HL", "课间",
+      "Chem HL", "课间", "空课", "课间", "空课", "午休",
+      "BM SL", "课间", "L&L HL", "课间", "地理", "课间",
+      "Econ HL", "课间", "Econ HL", "晚餐", "晚自习", null
+    ],
+    "thu": [
+      null, "TOK", "课间", "体育", "课间",
+      "BM SL", "课间", "L&L HL", "课间", "历史", "午休",
+      "思政", "课间", "Econ HL", "课间", "Econ HL", "课间",
+      "MAI HL", "课间", "TOK", "晚餐", "晚自习", null
+    ],
+    "fri": [
+      null, "L&L HL", "课间", "Chem HL", "课间",
+      "语文", "课间", "EB SL", "课间", "MAI HL", "午休",
+      "TOK", "课间", "班会", null, null, null,
+      null, null, null, null, null, null
+    ],
+    "sat": [
+      null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null
+    ],
+    "sun": [
+      null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null
+    ]
+  },
+  "breaks": ["课间", "空课", "午休", "晚餐", "升旗仪式"],
+  "visible_breaks": ["空课", "午休"],
+  "overrides": {
+    "2026-09-12": "wed",
+    "2026-09-14": "holiday"
+  },
+  "duty": {
+    "2026-09-07": [
+      {"day": "mon", "task": "扫地", "name": "同学甲"},
+      {"day": "tue", "task": "拖地", "name": "同学乙"},
+      {"day": "wed", "task": "擦白板", "name": "同学丙"},
+      {"day": "thu", "task": "阳台和倒垃圾", "name": "同学丁"}
+    ]
+  },
+  "homework": ["数学：完成第 15 页第 2、6、7 题", "英语：阅读第二章"],
+  "notices": ["周五班会请带好社团报名表"],
+  "birthdays": {
+    "enabled": false,
+    "time": "07:45",
+    "duration_minutes": 15,
+    "students": [
+      {"name": "同学甲", "date": "09-09"},
+      {"name": "同学乙", "date": "09-09"}
+    ]
+  },
+  "display": {
+    "theme": "classic",
+    "schedule_side": "left",
+    "in_class": "time_range",
+    "after_school": "没课了",
+    "note": "下方倒计时仅供参考，请以实际打铃时间为准"
+  },
+  "remote": {
+    "enabled": false
+  }
+}

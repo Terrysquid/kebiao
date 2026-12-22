@@ -1,0 +1,165 @@
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from config import load_config, save_config, validate_config
+from schedule import Schedule, ScheduleState
+
+EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
+
+class ConfigTest(unittest.TestCase):
+    def test_round_trip(self) -> None:
+        config = load_config(EXAMPLE)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "课表.json"
+            save_config(config, path)
+            self.assertEqual(load_config(path), config)
+            self.assertIn("午休", path.read_text(encoding="utf-8"))
+            config["notices"] = ["换教室"]
+            save_config(config, path)
+            self.assertEqual(load_config(path), config)
+
+    def test_failed_save_keeps_original(self) -> None:
+        config = load_config(EXAMPLE)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.json"
+            save_config(config, path)
+            original = path.read_bytes()
+            config["week"]["mon"].pop()
+            with self.assertRaisesRegex(ValueError, "week.mon"):
+                save_config(config, path)
+            self.assertEqual(path.read_bytes(), original)
+            with patch.object(Path, "replace", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    save_config(load_config(EXAMPLE), path)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_bad_json(self) -> None:
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "settings.json"
+            for text in ('{"a":1,"a":2}', '{"a":NaN}', "{'week': {}}", "[]"):
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    path.write_text(text, encoding="utf-8")
+                    load_config(path)
+
+    def test_invalid_fields(self) -> None:
+        cases = [
+            ("periods", ["08:00"]), ("periods", ["00:00", "09:00", "08:00"]),
+            ("periods", ["00:00", "00:00"]), ("periods", ["00:00", "24:00"]),
+            ("week", {}), ("breaks", [None]), ("visible_breaks", ["数学"]),
+            ("overrides", {"2026-02-29": "mon"}), ("overrides", {"2026-09-07": "周一"}),
+            ("duty", {"2026-09-08": []}), ("notices", "通知"), ("homework", [1]),
+            ("display", {"in_class": "no"}), ("remote", {"enabled": "否"}),
+            ("birthdays", {"enabled": True, "time": "7:5"})
+        ]
+        for field, value in cases:
+            with self.subTest(field=field, value=value):
+                config = load_config(EXAMPLE)
+                config[field] = value
+                with self.assertRaisesRegex(ValueError, field):
+                    validate_config(config)
+
+    def test_blank_cell_and_leap_day(self) -> None:
+        config = load_config(EXAMPLE)
+        config["birthdays"]["students"][0]["date"] = "02-29"
+        validate_config(config)
+        config["week"]["wed"][1] = "   "
+        with self.assertRaisesRegex(ValueError, "week.wed"):
+            validate_config(config)
+
+class ScheduleTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = load_config(EXAMPLE)
+        self.schedule = Schedule(self.config)
+
+    def at(self, day: int, clock: str) -> ScheduleState:
+        return self.schedule.at(datetime.fromisoformat(f"2026-09-{day:02d}T{clock}"))
+
+    def test_legacy_countdown(self) -> None:
+        self.assertEqual(self.at(7, "07:59:59").subtitle, "1秒后BM SL")
+        self.assertEqual(self.at(7, "08:40").subtitle, "5分钟后BM SL")
+        self.assertEqual(self.at(7, "08:42:30").subtitle, "2分30秒后BM SL")
+        self.assertEqual(self.at(7, "09:26").title, "升旗仪式")
+        self.assertEqual(self.at(7, "09:26").subtitle, "9分钟后L&L HL")
+
+    def test_lesson_and_boundary(self) -> None:
+        state = self.at(7, "08:00")
+        self.assertEqual(state.current_class.name, "BM SL")
+        self.assertEqual(state.next_class.start, 8 * 3600 + 45 * 60)
+        self.assertEqual(state.subtitle, "08:00~08:40")
+        self.assertEqual(state.remaining_seconds, 2400)
+        self.assertEqual(self.at(7, "08:39:59").remaining_seconds, 1)
+        self.assertIsNone(self.at(7, "08:40").current_class)
+        self.assertEqual(self.at(7, "08:45").subtitle, "08:45~09:25")
+
+    def test_merge_before_filtering(self) -> None:
+        self.assertEqual([p.name for p in self.at(7, "08:40").sidebar[:2]], ["BM SL", "BM SL"])
+        self.config["week"]["mon"][2] = "BM SL"
+        self.schedule = Schedule(self.config)
+        state = self.at(7, "08:40")
+        self.assertEqual(state.subtitle, "08:00~09:25")
+        self.assertEqual(state.next_class.name, "L&L HL")
+        self.assertEqual([p.name for p in state.sidebar[:2]], ["BM SL", "L&L HL"])
+        self.assertEqual(len(self.config["week"]["mon"]), len(self.config["periods"]))
+
+    def test_skipping_breaks_does_not_merge_them(self) -> None:
+        state = self.at(9, "10:15")
+        self.assertEqual(state.title, "课间")
+        self.assertEqual(state.subtitle, "150分钟后BM SL")
+        self.assertEqual(self.at(9, "10:20").title, "空课")
+        self.assertEqual(self.at(9, "11:45").subtitle, "60分钟后BM SL")
+        self.assertEqual([p.name for p in state.sidebar if p.is_break], ["空课", "空课", "午休"])
+        self.config["visible_breaks"] = []
+        self.schedule = Schedule(self.config)
+        hidden = self.at(9, "10:15")
+        self.assertFalse(any(p.is_break for p in hidden.sidebar))
+        self.assertEqual(hidden.subtitle, state.subtitle)
+        self.assertEqual(self.at(9, "11:45").title, "午休")
+
+    def test_last_class_and_trailing_breaks(self) -> None:
+        self.config["display"]["in_class"] = "countdown"
+        self.config["display"]["after_school"] = "明天见"
+        self.config["week"]["fri"][14:16] = ["课间", "空课"]
+        self.schedule = Schedule(self.config)
+        state = self.at(11, "14:09:59")
+        self.assertEqual(state.subtitle, "1秒后下课")
+        self.assertIsNone(state.next_class)
+        end = self.at(11, "14:10")
+        self.assertEqual((end.title, end.subtitle), ("放学", "明天见"))
+        self.assertIsNone(end.remaining_seconds)
+
+    def test_overrides_and_date_changes(self) -> None:
+        self.assertEqual(self.at(12, "08:00").title, "MAI HL")
+        self.assertEqual(self.at(13, "00:00").title, "周末")
+        self.assertEqual(self.at(14, "08:00").title, "放假")
+        self.assertEqual(self.at(7, "20:45").title, "放学")
+        self.assertEqual(self.at(8, "00:00").title, "早上好")
+        self.assertEqual(self.at(8, "00:00").next_class.name, "物化生")
+        self.assertEqual(self.at(7, "08:00").title, "BM SL")
+
+    def test_empty_day_and_null_gap(self) -> None:
+        self.config["week"]["mon"] = [None] * len(self.config["periods"])
+        self.config["week"]["tue"][2] = None
+        self.schedule = Schedule(self.config)
+        self.assertEqual(self.at(7, "11:00").title, "休息")
+        self.assertEqual(self.at(8, "08:40").title, "课间")
+        self.assertEqual(self.at(8, "08:40").subtitle, "5分钟后物化生")
+
+    def test_five_minute_grid_and_midnight(self) -> None:
+        periods = [f"{i // 60:02d}:{i % 60:02d}" for i in range(0, 1440, 5)]
+        row = [None] * len(periods)
+        row[96:106] = ["数学"] * 8 + ["课间"] * 2
+        row[106:114] = ["物理"] * 8
+        row[-1] = "自习"
+        self.config["periods"] = periods
+        self.config["week"] = {day: row.copy() for day in self.config["week"]}
+        self.schedule = Schedule(self.config)
+        self.assertEqual(self.at(7, "08:13").subtitle, "08:00~08:40")
+        self.assertEqual(self.at(7, "08:40").subtitle, "10分钟后物理")
+        self.assertEqual(self.at(7, "23:59:59").subtitle, "23:55~24:00")
+        self.assertEqual(self.at(8, "00:00").title, "早上好")
+
+if __name__ == "__main__":
+    unittest.main()

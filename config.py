@@ -1,0 +1,130 @@
+import json
+import re
+import sys
+from datetime import date
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Any
+
+Config = dict[str, Any]
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+DEFAULT_PATH = APP_DIR / "settings.json"
+
+def _check(ok: bool, field: str, message: str) -> None:
+    if not ok:
+        raise ValueError(f"{field} {message}")
+
+def _name(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+def _time(value: object, field: str) -> None:
+    _check(isinstance(value, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", value) is not None,
+           field, "应为 HH:MM 格式的时间")
+
+def _date(value: str, field: str) -> date:
+    try:
+        result = date.fromisoformat(value)
+    except (ValueError, TypeError):
+        raise ValueError(f"{field} 日期无效") from None
+    _check(result.isoformat() == value, field, "日期应为 YYYY-MM-DD 格式")
+    return result
+
+def _validate_schedule(config: Config) -> None:
+    periods = config.get("periods")
+    _check(isinstance(periods, list) and periods[:1] == ["00:00"], "periods", "必须从 00:00 开始")
+    for i, start in enumerate(periods):
+        _time(start, f"periods[{i}]")
+        if i:
+            _check(start > periods[i - 1], f"periods[{i}]", "必须晚于上一个时间节点")
+
+    week = config.get("week")
+    _check(isinstance(week, dict) and set(week) == set(DAYS), "week", "应包含 mon 至 sun 七天")
+    for day, row in week.items():
+        _check(isinstance(row, list) and len(row) == len(periods), f"week.{day}", "格数必须与 periods 相同")
+        for i, name in enumerate(row):
+            _check(name is None or _name(name), f"week.{day}[{i}]", "应为非空名称或 null")
+
+    for key in ("breaks", "visible_breaks"):
+        names = config.get(key)
+        _check(isinstance(names, list) and all(map(_name, names)), key, "应为名称列表")
+    _check(set(config["visible_breaks"]) <= set(config["breaks"]), "visible_breaks", "只能包含 breaks 中的名称")
+
+    overrides = config.get("overrides")
+    _check(isinstance(overrides, dict), "overrides", "应为日期和课表的映射")
+    for day, target in overrides.items():
+        _date(day, f"overrides.{day}")
+        _check(target in DAYS or target == "holiday", f"overrides.{day}", "应为星期缩写或 holiday")
+
+def _validate_extras(config: Config) -> None:
+    for key in ("homework", "notices"):
+        lines = config.get(key, [])
+        _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), key, "应为文本列表")
+
+    duty = config.get("duty", {})
+    _check(isinstance(duty, dict), "duty", "应按周一日期分组")
+    for monday, tasks in duty.items():
+        field = f"duty.{monday}"
+        _check(_date(monday, field).weekday() == 0, field, "必须是周一")
+        _check(isinstance(tasks, list), field, "应为值日列表")
+        for i, task in enumerate(tasks):
+            _check(isinstance(task, dict) and task.get("day") in DAYS
+                   and _name(task.get("task")) and _name(task.get("name")),
+                   f"{field}[{i}]", "需要有效的 day、task 和 name")
+
+    for key in ("birthdays", "remote"):
+        if key in config:
+            _check(isinstance(config[key], dict) and isinstance(config[key].get("enabled"), bool),
+                   f"{key}.enabled", "应为布尔值")
+    if "birthdays" in config:
+        birthdays = config["birthdays"]
+        _time(birthdays.get("time"), "birthdays.time")
+        minutes = birthdays.get("duration_minutes")
+        _check(type(minutes) is int and minutes > 0, "birthdays.duration_minutes", "应为正整数")
+        students = birthdays.get("students")
+        _check(isinstance(students, list), "birthdays.students", "应为学生列表")
+        for i, student in enumerate(students):
+            field = f"birthdays.students[{i}]"
+            _check(isinstance(student, dict) and _name(student.get("name")), field, "需要姓名")
+            _date(f"2000-{student.get('date')}", f"{field}.date")
+
+    display = config.get("display", {})
+    _check(isinstance(display, dict), "display", "应为对象")
+    _check(display.get("schedule_side", "left") in ("left", "right"), "display.schedule_side", "应为 left 或 right")
+    _check(display.get("in_class", "time_range") in ("time_range", "countdown"),
+           "display.in_class", "应为 time_range 或 countdown")
+    for key in ("theme", "after_school", "note"):
+        _check(isinstance(display.get(key, ""), str), f"display.{key}", "应为文本")
+
+def validate_config(config: Config) -> None:
+    _check(isinstance(config, dict), "配置", "最外层必须是 JSON 对象")
+    _validate_schedule(config)
+    _validate_extras(config)
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> Config:
+    result = {}
+    for key, value in pairs:
+        _check(key not in result, key, "字段重复")
+        result[key] = value
+    return result
+
+def _invalid_number(value: str) -> None:
+    raise ValueError(f"JSON 不支持 {value}")
+
+def load_config(path: str | Path = DEFAULT_PATH) -> Config:
+    with Path(path).open(encoding="utf-8-sig") as file:
+        config = json.load(file, object_pairs_hook=_unique_keys, parse_constant=_invalid_number)
+    validate_config(config)
+    return config
+
+def save_config(config: Config, path: str | Path = DEFAULT_PATH) -> None:
+    validate_config(config)
+    text = json.dumps(config, ensure_ascii=False, allow_nan=False, indent=2)
+    path = Path(path)
+    temp = NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=path.name + ".", suffix=".tmp", delete=False)
+    try:
+        with temp:
+            temp.write(text + "\n")
+        Path(temp.name).replace(path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
