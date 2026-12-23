@@ -164,12 +164,12 @@ class RenderingTest(unittest.TestCase):
                 draw_view(painter, size, clock_text(now), current, side, "", lines)
             return canvas
 
-        first = QRect(1280, 255, 640, 30)
+        first = QRect(1280, 300, 640, 30)
         gap = first.translated(0, 45)
         last = gap.translated(0, 45)
         empty = render(())
         full = render(("#1", "", "换教室"))
-        self.assertEqual(full.copy(1280, 0, 640, 245), empty.copy(1280, 0, 640, 245))
+        self.assertEqual(full.copy(1280, 0, 640, 290), empty.copy(1280, 0, 640, 290))
         self.assertNotEqual(full.copy(first), empty.copy(first))
         self.assertEqual(full.copy(gap), empty.copy(gap))
         self.assertNotEqual(full.copy(last), empty.copy(last))
@@ -184,8 +184,9 @@ class RenderingTest(unittest.TestCase):
             self.assertEqual(text.copy(x, 80, 640, 1000), blank.copy(x, 80, 640, 1000))
             long_line = render(("", "", "", "周五班会请带好社团报名表"), side)
             original = render((), side)
-            self.assertNotEqual(long_line.copy(x, 380, 640, 45), original.copy(x, 380, 640, 45))
-            self.assertEqual(long_line.copy(x, 440, 640, 200), original.copy(x, 440, 640, 200))
+            self.assertEqual(render(("通知",), side).copy(x, 245, 640, 45), original.copy(x, 245, 640, 45))
+            self.assertNotEqual(long_line.copy(x, 425, 640, 45), original.copy(x, 425, 640, 45))
+            self.assertEqual(long_line.copy(x, 485, 640, 200), original.copy(x, 485, 640, 200))
 
     def test_partial_repaint(self) -> None:
         schedule = Schedule(load_config(EXAMPLE))

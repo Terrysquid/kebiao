@@ -107,6 +107,8 @@ def draw_view(painter: QPainter, screen: QSize, clock: str, state: ScheduleState
               side: str, note: str, extra_text: tuple[str, ...] = (), colors: Colors = Colors()) -> None:
     width, height = screen.width(), screen.height()
     rows = ("值日生", *state.duty) if state.duty else ()
+    if state.duty and extra_text:
+        rows += ("",)
     rows += tuple(line for item in extra_text for line in item.split("\n"))
     painter.fillRect(0, 0, width, height, QColor(colors.background))
     draw_sidebar(painter, screen, state.sidebar, side, colors)
