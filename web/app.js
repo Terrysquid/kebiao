@@ -1,4 +1,5 @@
 import {fillSchedule, scheduleValues} from "./schedule.js"
+import {fillDuty, dutyValues} from "./duty.js"
 
 const address = document.querySelector(".address")
 const ip = document.querySelector("#ip")
@@ -7,6 +8,7 @@ const forms = [...document.forms]
 const pages = document.querySelectorAll("nav button")
 const students = document.querySelector("#students")
 const previous = new Map()
+const pending = new Map()
 ip.value = location.hostname
 port.value = location.port
 
@@ -57,6 +59,7 @@ document.querySelector("#birthdays .add").onclick = () => addStudent().focus()
 function fill(form, data) {
     const fields = form.elements
     if (form.id === "schedule") return fillSchedule(data)
+    if (form.id === "duty") return fillDuty(data)
     if (form.id !== "birthdays") {
         const {colors, ...settings} = data
         for (const [name, value] of Object.entries(settings)) fields[name].value = value
@@ -76,6 +79,7 @@ function fill(form, data) {
 function values(form) {
     const fields = form.elements
     if (form.id === "schedule") return scheduleValues()
+    if (form.id === "duty") return dutyValues()
     if (form.id === "text") return Object.fromEntries(new FormData(form))
     if (form.id === "display") {
         const {background, text, break_text, ...settings} = Object.fromEntries(new FormData(form))
@@ -90,7 +94,9 @@ function values(form) {
 }
 
 function changed(form) {
-    return previous.has(form) && JSON.stringify(values(form)) !== previous.get(form).draft
+    if (pending.has(form)) return pending.get(form)
+    if (!previous.has(form)) return false
+    return form.matches(":invalid") || JSON.stringify(values(form)) !== previous.get(form).draft
 }
 
 function syncButton(form) {
@@ -98,9 +104,11 @@ function syncButton(form) {
 }
 
 async function update(form, send) {
+    if (pending.has(form) || (!send && changed(form))) return
     const fields = form.querySelector("fieldset")
     const feedback = form.querySelector("output")
     const body = send ? {[form.id]: values(form), previous: previous.get(form).data} : null
+    pending.set(form, send)
     fields.disabled = true
     syncButton(form)
     feedback.className = ""
@@ -126,6 +134,7 @@ async function update(form, send) {
         feedback.className = "error"
         feedback.textContent = "无法连接白板，请刷新重试"
     } finally {
+        pending.delete(form)
         fields.disabled = !previous.has(form)
         syncButton(form)
     }
@@ -151,7 +160,7 @@ for (const page of pages) {
         if (active.hidden) window.scrollTo(0, 0)
         document.title = "Kebiao · " + active.querySelector("legend").textContent
         for (const form of forms) form.hidden = form !== active
-        if (!previous.has(active)) update(active, false)
+        update(active, false)
     }
 }
 pages[0].click()

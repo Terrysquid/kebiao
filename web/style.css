@@ -126,13 +126,13 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
 .add { color: #185747; padding: 6px 0 }
 .add:hover { text-decoration: underline }
 @media (min-width: 841px) {
-    main:has(#schedule:not([hidden])) {
+    main:has(:is(#schedule, #duty):not([hidden])) {
         margin-right: clamp(0px, 100vw - 1420px, 256px);
         padding-top: 4vh;
     }
 }
-#schedule { max-width: 1100px }
-#schedule fieldset { grid-template-columns: minmax(0, 1fr) }
+#schedule, #duty { max-width: 1100px }
+:is(#schedule, #duty) fieldset { grid-template-columns: minmax(0, 1fr) }
 .sheet {
     --cell-height: 39px;
     overflow-x: auto;
@@ -159,7 +159,7 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
     border-right: 1px solid #e8e1d4;
     border-bottom: 1px solid #e8e1d4;
 }
-.sheet tr:last-child td { border-bottom: 0 }
+.sheet tbody tr:last-child > * { border-bottom: 0 }
 .sheet tr > :first-child {
     position: sticky;
     left: 0;
@@ -168,7 +168,7 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
     background: #fbf8f1;
     border-right-color: #dcd0ba;
 }
-.sheet th, .sheet tr > th:first-child {
+.sheet thead th, .sheet thead tr > th:first-child {
     position: sticky;
     top: 0;
     height: 42px;
@@ -178,7 +178,7 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
     border-bottom-color: #d5dccb;
     z-index: 2;
 }
-.sheet tr > th:first-child { z-index: 3 }
+.sheet thead tr > th:first-child { z-index: 3 }
 .sheet tr > :last-child { width: 38px; border-right: 0 }
 .sheet input {
     border: 0;
@@ -210,6 +210,26 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
 }
 .period-tools input { width: 125px }
 .period-tools small { margin-left: auto; color: #70644f }
+.week-start, .week-start label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.week-start input { width: 168px }
+.week-start small { color: #70644f }
+#duty .sheet { --cell-height: 39px; scroll-padding-left: 168px }
+#duty tr > :first-child { width: 168px }
+#duty tbody th {
+    font-size: 14px;
+    font-weight: normal;
+    color: #544a39;
+}
+#duty thead th { padding: 7px 2px; font-size: 15px; overflow-wrap: anywhere }
+#duty thead input {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    opacity: 0;
+    cursor: text;
+}
+#duty thead input:focus { opacity: 1; background: white }
+#duty thead th:has(input):hover { background: #dae7d0 }
 #schedule section, #schedule details { max-width: 600px; width: 100% }
 #schedule h2, #schedule summary { margin: 0 0 12px; font-size: 18px; font-weight: 600 }
 #schedule summary { cursor: pointer; margin: 0 }
@@ -230,8 +250,8 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
         border-bottom: 1px solid #dcd0ba;
     }
     .address { max-width: 216px }
-    nav { grid-template-columns: repeat(4, 1fr); margin-top: 16px }
-    nav button { font-size: 16px; text-align: center; padding: 8px }
+    nav { grid-template-columns: repeat(5, 1fr); margin-top: 16px }
+    nav button { font-size: 16px; text-align: center; padding: 8px 2px }
     main { margin: 0; padding: 24px 20px }
 }
 @media (max-width: 540px) {
@@ -245,5 +265,8 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
     .period-tools small { margin-left: 0 }
     .sheet input { font-size: 16px }
     .sheet tr > :first-child { width: 104px }
+    #duty .sheet { scroll-padding-left: 132px }
+    #duty tr > :first-child { width: 132px }
+    #duty tbody th { font-size: 13px }
     .sheet input[type=time] { font-size: 14px }
 }

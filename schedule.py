@@ -2,9 +2,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from operator import attrgetter
-from config import BIRTHDAY_MINUTES, Config, DAYS, validate_config
+from config import BIRTHDAY_MINUTES, Config, DAYS, duty_table, validate_config
 
-DAY_NAMES = dict(zip(DAYS, "一二三四五六日"))
+DAY_NAMES = "一二三四五六日"
 
 @dataclass(frozen=True)
 class Period:
@@ -68,11 +68,12 @@ class Schedule:
         visible = set(config["visible_breaks"])
         self.week = {day: _build_day(starts, row, breaks, visible) for day, row in config["week"].items()}
         self.overrides = config["overrides"].copy()
-        self.duty = {}
-        for monday, tasks in config.get("duty", {}).items():
-            self.duty[date.fromisoformat(monday)] = tuple(
-                f"{item['task']}/周{DAY_NAMES[item['day']]}：{item['name']}" for item in tasks
-            )
+        duty = duty_table(config.get("duty", {}))
+        labels = [f"{task}/周{day}" if task else f"周{day}" for task, day in zip(duty["tasks"], DAY_NAMES)]
+        self.duty = {
+            date.fromisoformat(monday): tuple(f"{label}：{name}" for label, name in zip(labels, names) if name)
+            for monday, names in duty["weeks"].items()
+        }
         birthdays = config.get("birthdays", {})
         self.birthdays = {}
         if birthdays.get("enabled"):

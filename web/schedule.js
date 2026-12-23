@@ -1,3 +1,5 @@
+import {bindSheet} from "./sheet.js"
+
 const form = document.querySelector("#schedule")
 const grid = form.querySelector("tbody")
 const days = [...form.querySelectorAll("[data-day]")]
@@ -100,7 +102,10 @@ function checkTimes() {
 function insertPeriod() {
     const start = newTime.value
     newTime.setCustomValidity(start ? "" : "请选择开始时间")
-    if (!newTime.reportValidity()) return
+    if (!newTime.reportValidity()) {
+        newTime.setCustomValidity("")
+        return
+    }
     const times = [...grid.querySelectorAll("[type=time]")]
     if (times.some(input => !input.reportValidity())) return
     if (times.some(input => input.value === start)) {
@@ -138,53 +143,7 @@ grid.oninput = event => {
     }
 }
 
-grid.onkeydown = event => {
-    if (event.key !== "Enter" || event.isComposing || !event.target.matches("input")) return
-    event.preventDefault()
-    const cell = event.target.closest("td")
-    const row = cell.parentElement.sectionRowIndex + (event.shiftKey ? -1 : 1)
-    grid.rows[row]?.cells[cell.cellIndex].querySelector("input")?.focus()
-}
-
-grid.onfocusin = event => {
-    if (event.target.matches(".course")) event.target.select()
-}
-
-grid.onmousedown = event => {
-    const source = document.activeElement
-    const target = event.target
-    if (!event.shiftKey || event.button !== 0 || !source.matches(".course") || !target.matches(".course")) return
-    const column = source.parentElement.cellIndex
-    if (source === target || target.parentElement.cellIndex !== column) return
-    event.preventDefault()
-    const start = source.closest("tr").sectionRowIndex
-    const end = target.closest("tr").sectionRowIndex
-    for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
-        grid.rows[i].cells[column].firstElementChild.value = source.value
-    }
-    checkEntries(breaks)
-    feedback.textContent = ""
-}
-
-grid.onpaste = event => {
-    if (!event.target.matches(".course")) return
-    const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")
-    if (!/[\t\n]/.test(text)) return
-    event.preventDefault()
-    const cell = event.target.closest("td")
-    const start = cell.parentElement.sectionRowIndex
-    const rows = text.replace(/\n$/, "").split("\n").map(line => line.split("\t"))
-    if (start + rows.length > grid.rows.length || rows.some(row => cell.cellIndex + row.length > days.length + 1)) {
-        feedback.className = "error"
-        feedback.textContent = "粘贴范围超出课表，请检查起始格和行列数"
-        return
-    }
-    rows.forEach((row, i) => row.forEach((name, j) => {
-        grid.rows[start + i].cells[cell.cellIndex + j].firstElementChild.value = name
-    }))
-    checkEntries(breaks)
-    feedback.textContent = ""
-}
+bindSheet(grid, ".course", () => checkEntries(breaks))
 
 export function fillSchedule(data) {
     grid.replaceChildren()

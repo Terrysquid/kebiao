@@ -67,12 +67,22 @@ def _validate_schedule(config: Config) -> None:
         _date(day, f"overrides.{day}")
         _check(target in DAYS or target == "holiday", f"overrides.{day}", "应为星期缩写或 holiday")
 
-def _validate_extras(config: Config) -> None:
-    lines = config.get("extra_text", [])
-    _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "extra_text", "应为文本列表")
+def duty_table(duty: Config) -> Config:
+    _check(isinstance(duty, dict), "duty", "应为值日表")
+    if "tasks" in duty or "weeks" in duty:
+        _check(duty.keys() == {"tasks", "weeks"}, "duty", "需要 tasks 和 weeks")
+        tasks, weeks = duty["tasks"], duty["weeks"]
+        _check(isinstance(tasks, list) and len(tasks) == 7 and all(t == "" or _name(t) for t in tasks),
+               "duty.tasks", "需要七个分工，未安排填空字符串")
+        _check(isinstance(weeks, dict), "duty.weeks", "应按周一日期分组")
+        for monday, names in weeks.items():
+            field = f"duty.weeks.{monday}"
+            _check(_date(monday, field).weekday() == 0, field, "必须是周一")
+            _check(isinstance(names, list) and len(names) == 7 and all(n is None or _name(n) for n in names),
+                   field, "需要七个姓名，未安排填 null")
+        return duty
 
-    duty = config.get("duty", {})
-    _check(isinstance(duty, dict), "duty", "应按周一日期分组")
+    labels = {day: set() for day in DAYS}
     for monday, tasks in duty.items():
         field = f"duty.{monday}"
         _check(_date(monday, field).weekday() == 0, field, "必须是周一")
@@ -81,6 +91,24 @@ def _validate_extras(config: Config) -> None:
             _check(isinstance(task, dict) and task.get("day") in DAYS
                    and _name(task.get("task")) and _name(task.get("name")),
                    f"{field}[{i}]", "需要有效的 day、task 和 name")
+            labels[task["day"]].add(task["task"])
+    headers = [next(iter(items)) if len(items) == 1 else "" for items in labels.values()]
+    weeks = {}
+    for monday, entries in duty.items():
+        row = [[] for day in DAYS]
+        for entry in entries:
+            index = DAYS.index(entry["day"])
+            suffix = "" if headers[index] else f"（{entry['task']}）"
+            row[index].append(entry["name"] + suffix)
+        weeks[monday] = ["、".join(names) or None for names in row]
+    return {"tasks": headers, "weeks": weeks}
+
+def _validate_extras(config: Config) -> None:
+    lines = config.get("extra_text", [])
+    _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "extra_text", "应为文本列表")
+
+    if "duty" in config:
+        duty_table(config["duty"])
 
     for key in ("birthdays", "remote"):
         if key in config:
@@ -92,7 +120,7 @@ def _validate_extras(config: Config) -> None:
         birthdays = config["birthdays"]
         _time(birthdays.get("time"), "birthdays.time")
         minutes = birthdays.get("duration_minutes", BIRTHDAY_MINUTES)
-        _check(type(minutes) is int and minutes > 0, "birthdays.duration_minutes", "应为正整数")
+        _check(type(minutes) is int and 1 <= minutes <= 1440, "birthdays.duration_minutes", "应为 1 至 1440 的整数")
         students = birthdays.get("students")
         _check(isinstance(students, list), "birthdays.students", "应为学生列表")
         for i, student in enumerate(students):

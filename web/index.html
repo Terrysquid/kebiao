@@ -19,6 +19,7 @@
             <button data-page="text" aria-current="page">文字</button>
             <button data-page="display">外观</button>
             <button data-page="schedule">课表</button>
+            <button data-page="duty">值日</button>
             <button data-page="birthdays">生日</button>
         </nav>
     </aside>
@@ -114,13 +115,43 @@
                 <button type="submit" disabled>保存</button>
             </footer>
         </form>
+        <form id="duty" hidden>
+            <fieldset disabled>
+                <legend>值日</legend>
+                <div class="week-start">
+                    <label>首周周一<input type="date" id="monday" required max="9999-12-27"></label>
+                    <small>删行后，后面的同学提前一周值日。放假请留空一行。</small>
+                </div>
+                <div>
+                    <div class="sheet">
+                        <table aria-label="每周值日表">
+                            <thead>
+                                <tr>
+                                    <th scope="col">日期</th>
+                                    <th scope="col" aria-label="删除周"></th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="period-tools">
+                        <button type="button" class="add" id="add-week">＋ 添加一周</button>
+                        <small>点击表头修改各周共用的分工。可从 Excel 粘贴多周姓名。</small>
+                    </div>
+                </div>
+            </fieldset>
+            <footer>
+                <output role="status"></output>
+                <button type="submit" disabled>保存</button>
+            </footer>
+        </form>
         <form id="birthdays" hidden>
             <fieldset disabled>
                 <legend>生日</legend>
                 <label class="toggle"><input type="checkbox" name="enabled">启用生日祝福</label>
                 <div class="pair">
                     <label>开始时间<input type="time" required name="time"></label>
-                    <label>时长（分钟）<input type="number" required min="1" name="duration_minutes"></label>
+                    <label>时长（分钟）<input type="number" required min="1" max="1440" name="duration_minutes"></label>
                 </div>
                 <div>
                     <div class="entry"><span>姓名</span><span>生日（月-日）</span></div>

@@ -151,6 +151,44 @@ class RemoteTest(unittest.TestCase):
         self.request({"previous": updated, "schedule": again}, page="schedule")
         self.assertEqual(self.request(page="schedule")["schedule"], again)
 
+    def test_duty_page(self) -> None:
+        original = self.config["duty"]
+        self.assertEqual(self.request(page="duty"), {"duty": original})
+        updated = {
+            "tasks": ["一组", "", "", "", "", "", ""],
+            "weeks": {"2026-09-07": ["甲", None, None, None, None, "乙（扫地）", None]}
+        }
+        data = {"duty": updated, "previous": original}
+        self.request(self.edit_text(extra_text="通知"))
+        self.assertEqual(self.request(data, page="duty"), {"duty": updated})
+        self.request(data, 409, page="duty")
+        self.config.update(duty=updated, extra_text=["通知"])
+        self.assertTrue(self.settings.reload())
+        self.assertEqual(self.settings.config, self.config)
+        state = Schedule(self.settings.config).at(datetime(2026, 9, 10))
+        self.assertEqual(state.duty, ("一组/周一：甲", "周六：乙（扫地）"))
+
+    def test_legacy_duty(self) -> None:
+        self.config["duty"] = {
+            "2026-09-07": [{"day": "mon", "task": "扫地", "name": "甲"},
+                           {"day": "mon", "task": "扫地", "name": "乙"},
+                           {"day": "wed", "task": "讲台", "name": "丙"}],
+            "2026-09-14": [{"day": "wed", "task": "黑板", "name": "丁"}]
+        }
+        save_config(self.config, self.path)
+        duty = self.request(page="duty")["duty"]
+        self.assertEqual(duty["tasks"], ["扫地"] + [""] * 6)
+        self.assertEqual(duty["weeks"]["2026-09-07"][:3], ["甲、乙", None, "丙（讲台）"])
+        self.assertEqual(duty["weeks"]["2026-09-14"][2], "丁（黑板）")
+        self.assertEqual(load_config(self.path), self.config)
+        self.request({"previous": duty, "duty": duty}, page="duty")
+        self.assertEqual(load_config(self.path)["duty"], duty)
+
+    def test_missing_duty(self) -> None:
+        del self.config["duty"]
+        save_config(self.config, self.path)
+        self.assertEqual(self.request(page="duty"), {"duty": {"tasks": [""] * 7, "weeks": {}}})
+
     def test_remote_is_local_only(self) -> None:
         for data in (None, b'{"enabled":false}'):
             with self.assertRaises(HTTPError) as caught:
@@ -177,9 +215,16 @@ class RemoteTest(unittest.TestCase):
             ("schedule", {"visible_breaks": ["数学"]}),
             ("schedule", {"overrides": {"2026-02-30": "holiday"}}),
             ("schedule", {"overrides": {"2026-05-03": "sunday"}}),
+            ("duty", {"tasks": [""] * 6}),
+            ("duty", {"tasks": [None] * 7}),
+            ("duty", {"weeks": {"2026-09-08": [None] * 7}}),
+            ("duty", {"weeks": {"2026-09-07": [None] * 6}}),
+            ("duty", {"weeks": {"2026-09-07": [None] * 6 + [" "]}}),
+            ("duty", {"remote": {"enabled": False}}),
             ("birthdays", {"enabled": "false"}),
             ("birthdays", {"time": "24:00"}),
             ("birthdays", {"duration_minutes": 0}),
+            ("birthdays", {"duration_minutes": 1441}),
             ("birthdays", {"students": [{"name": "甲", "date": "02-30"}]}),
             ("birthdays", {"students": [{"name": "甲", "date": "02-29", "id": 42}]})
         ):

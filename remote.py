@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from threading import Thread
 from aiohttp import web
-from config import BIRTHDAY_MINUTES, Colors, Config, ConfigFile, REMOTE_PORT, file_version, load_config, save_config
+from config import BIRTHDAY_MINUTES, Colors, Config, ConfigFile, REMOTE_PORT, duty_table, file_version, load_config, save_config
 
 WEB = Path(__file__).parent / "web"
 SCHEDULE_FIELDS = ("periods", "week", "breaks", "visible_breaks", "overrides")
@@ -31,6 +31,8 @@ def page_data(config: Config, key: str) -> Config:
             "before_school": display.get("before_school", "早上好"),
             "after_school": display.get("after_school", "没课了")
         }
+    if key == "duty":
+        return duty_table(config.get("duty", {}))
     if key == "schedule":
         return {field: config[field] for field in SCHEDULE_FIELDS}
     section = config.get(key, {})
@@ -58,6 +60,9 @@ def update_page(config: Config, key: str, values: Config, current: Config) -> No
             config["extra_text"] = text.replace("\r\n", "\n").replace("\r", "\n").split("\n") if text else []
         if values:
             config.setdefault("display", {}).update(values)
+        return
+    if key == "duty":
+        config["duty"] = values
         return
     if key == "schedule":
         config.update({field: values[field] for field in SCHEDULE_FIELDS})
@@ -88,9 +93,9 @@ class Remote:
 
     async def start(self, host: str, port: int) -> int:
         app = web.Application(middlewares=[self.check_request], client_max_size=65536)
-        for name in ("index.html", "app.js", "schedule.js", "style.css"):
+        for name in ("index.html", "app.js", "sheet.js", "schedule.js", "duty.js", "style.css"):
             app.router.add_get("/" if name == "index.html" else "/" + name, self.asset)
-        route = "/api/{page:text|display|schedule|birthdays}"
+        route = "/api/{page:text|display|schedule|duty|birthdays}"
         app.router.add_get(route, self.settings_page)
         app.router.add_post(route, self.settings_page)
         self.runner = web.AppRunner(app, access_log=None, shutdown_timeout=0.3, keepalive_timeout=10)
@@ -141,7 +146,7 @@ class Remote:
             if request.content_type != "application/json":
                 return error(415, "请使用 JSON")
             try:
-                if key == "schedule":
+                if key in ("schedule", "duty"):
                     request = request.clone(client_max_size=1024 * 1024)
                 data = json.loads((await request.read()).decode("utf-8"))
                 if not isinstance(data, dict) or set(data) != {key, "previous"}:
