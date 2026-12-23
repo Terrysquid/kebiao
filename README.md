@@ -49,7 +49,7 @@
 
 - `duty.tasks` 是周一至周日共用的七个分工，分工留空填 `""`。`duty.weeks` 以每周周一的日期为键，每行按周一到周日填写七个姓名，未安排填 `null`。白板只显示当前自然周有姓名的格子，调课不改变名单。旧版按周保存的 `day`、`task`、`name` 记录可直接读取，保存“值日”页时才转换。同一天有多人时用顿号连接，不同周的分工不一致时写在各自的姓名后。
 - `extra_text` 按列表顺序显示在值日生下方。未排班时从该侧顶部开始。每项一行，`""` 留空一行，不自动换行。标题、日期和分隔线都可以自己写。填 `[]` 或省略此项即可隐藏。
-- `birthdays` 开启时，生日当天时钟下方会显示“同学甲、同学乙 生日快乐！”，次日零点恢复 `display.note`。模拟时这行仍只显示“模拟时间”。到设定时间，生日画面会临时替换课表。示例中两位同学同在 9 月 9 日过生日，模拟到 `2026-09-09 07:54:55` 可看到祝福，五秒后自动切回课表。时间从 `time` 起算，持续 `duration_minutes` 分钟，可设为 1 至 1440 的整数，默认 10 分钟，中途开机只显示剩余时间。将 `enabled` 设为 `false` 可关闭。请用本机配置保存真实名单，每人只需姓名和 `MM-DD` 格式的月日。
+- `birthdays` 开启时，生日当天时钟下方会显示“同学甲、同学乙 生日快乐”，次日零点恢复 `display.note`。模拟时这行仍只显示“模拟时间”。到设定时间，生日画面会临时替换课表。示例中两位同学同在 9 月 9 日过生日，模拟到 `2026-09-09 07:54:55` 可看到祝福，五秒后自动切回课表。时间从 `time` 起算，持续 `duration_minutes` 分钟，可设为 1 至 1440 的整数，默认 10 分钟，中途开机只显示剩余时间。将 `enabled` 设为 `false` 可关闭。请用本机配置保存真实名单，每人只需姓名和 `MM-DD` 格式的月日。
 - 新示例默认开启局域网管理，使用 TCP 端口 `11457`。原有配置中 `remote.enabled` 为 `false` 或没有 `remote` 时保持关闭。修改开关或 `remote.port` 后保存即可。自检模式不启动服务。
 
 ## 从手机或电脑管理白板
@@ -118,6 +118,6 @@ python -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe .\main.py --check
 .\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --icon "$PWD\assets\kebiao.ico" --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets:assets" --add-data "$PWD\web:web" .\main.py
-Copy-Item -LiteralPath .\防火墙配置.bat -Destination .\dist\kebiao
+Copy-Item -LiteralPath .\防火墙配置.bat, .\使用说明.txt -Destination .\dist\kebiao
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

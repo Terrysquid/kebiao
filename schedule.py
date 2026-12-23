@@ -90,7 +90,7 @@ class Schedule:
 
     def note_at(self, now: datetime) -> str:
         names = self.birthdays.get(now.strftime("%m-%d"))
-        return "、".join(names) + " 生日快乐！" if names else self.note
+        return "、".join(names) + " 生日快乐" if names else self.note
 
     def birthday_at(self, now: datetime) -> tuple[str, ...]:
         if not self.birthdays:

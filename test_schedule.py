@@ -209,7 +209,7 @@ class ScheduleTest(unittest.TestCase):
     def test_birthday_note(self) -> None:
         self.config["display"]["note"] = "早安"
         schedule = Schedule(self.config)
-        greeting = "同学甲、同学乙 生日快乐！"
+        greeting = "同学甲、同学乙 生日快乐"
         self.assertEqual(schedule.note_at(datetime(2026, 9, 8, 23, 59, 59)), "早安")
         self.assertEqual(schedule.note_at(datetime(2026, 9, 9)), greeting)
         self.assertEqual(schedule.note_at(datetime(2026, 9, 9, 8)), greeting)
@@ -257,7 +257,7 @@ class ScheduleTest(unittest.TestCase):
         self.config["birthdays"].update(time="23:55", duration_minutes=10,
                                         students=[{"name": "甲", "date": "02-29"}])
         schedule = Schedule(self.config)
-        self.assertEqual(schedule.note_at(datetime(2028, 2, 29)), "甲 生日快乐！")
+        self.assertEqual(schedule.note_at(datetime(2028, 2, 29)), "甲 生日快乐")
         self.assertEqual(schedule.note_at(datetime(2028, 3, 1)), self.config["display"]["note"])
         self.assertEqual(schedule.birthday_at(datetime(2028, 2, 29, 23, 55)), ("甲",))
         self.assertEqual(schedule.birthday_at(datetime(2028, 3, 1, 0, 4, 59)), ("甲",))
