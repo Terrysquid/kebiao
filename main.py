@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import segno
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtNetwork import QNetworkInterface
 from PySide6.QtWidgets import QComboBox, QLabel, QSystemTrayIcon, QVBoxLayout, QWidget
@@ -274,11 +274,7 @@ def main() -> int:
         settings = ConfigFile(args.config)
         surface = Surface(settings.config, args.at)
         surface.attach()
-        icon = QPixmap(32, 32)
-        icon.fill(QColor("#795736"))
-        with QPainter(icon) as painter:
-            painter.fillRect(3, 3, 26, 26, QColor(Colors.background))
-        tray.setIcon(QIcon(icon))
+        tray.setIcon(QIcon(str(Path(__file__).parent / "assets" / "kebiao.ico")))
         tray.setToolTip("Kebiao · 桌面课表")
         menu.addAction("模拟时间…", lambda: simulate(surface))
         menu.addAction("跟随系统时间", lambda: surface.set_time())

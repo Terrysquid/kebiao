@@ -111,6 +111,6 @@ python -m venv .venv
 
 ```powershell
 .\.venv\Scripts\python.exe .\main.py --check
-.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets\hbd.png:assets" --add-data "$PWD\web:web" .\main.py
+.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --icon "$PWD\assets\kebiao.ico" --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets:assets" --add-data "$PWD\web:web" .\main.py
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```
