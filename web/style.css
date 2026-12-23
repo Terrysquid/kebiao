@@ -102,6 +102,14 @@ output.error { color: #a2371f }
     gap: 16px;
 }
 fieldset label { display: grid; gap: 6px; min-width: 0 }
+#birthdays .pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)) }
+#birthdays .pair label { grid-template-columns: minmax(0, 1fr) }
+#birthdays .pair input {
+    justify-self: stretch;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+}
 .colors { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 .colors label { position: relative; cursor: pointer }
 .colors span {
