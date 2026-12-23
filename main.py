@@ -3,16 +3,20 @@ import ctypes as ct
 from collections.abc import Callable
 from ctypes import wintypes as w
 from datetime import datetime, timedelta
+from io import BytesIO
 import json
 from pathlib import Path
 import sys
+import segno
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
-from PySide6.QtWidgets import QSystemTrayIcon, QVBoxLayout, QWidget
+from PySide6.QtNetwork import QNetworkInterface
+from PySide6.QtWidgets import QComboBox, QLabel, QSystemTrayIcon, QVBoxLayout, QWidget
 from clock import clock_band, clock_text
 from view import draw_birthday, draw_view, subtitle_band
-from config import Colors, Config, ConfigFile
+from config import Colors, Config, ConfigFile, REMOTE_PORT
+from remote import Remote, local_address
 from schedule import Schedule
 
 STOP_EVENT = r"Local\Kebiao.WorkerW.Demo.Stop"
@@ -204,6 +208,44 @@ def simulate(surface: Surface) -> None:
     if dialog.exec() == QDialog.Accepted:
         surface.set_time(editor.dateTime().toPython().replace(microsecond=0))
 
+def show_remote(server: Remote) -> None:
+    dialog = QDialog()
+    dialog.setWindowTitle("Kebiao · 局域网管理")
+    layout = QVBoxLayout(dialog)
+    addresses = QComboBox()
+    for interface in QNetworkInterface.allInterfaces():
+        if not interface.flags() & QNetworkInterface.InterfaceFlag.IsUp:
+            continue
+        for entry in interface.addressEntries():
+            ip = entry.ip().toString()
+            if local_address(ip) and not entry.ip().isLoopback():
+                addresses.addItem(f"{interface.humanReadableName()} · {ip}", ip)
+    addresses.addItem("本机 · 127.0.0.1", "127.0.0.1")
+    qr = QLabel()
+    link = QLabel()
+    link.setOpenExternalLinks(True)
+    qr.setAlignment(Qt.AlignCenter)
+    link.setAlignment(Qt.AlignCenter)
+    layout.addWidget(addresses)
+    layout.addWidget(qr)
+    layout.addWidget(link)
+
+    def address_changed() -> None:
+        url = f"http://{addresses.currentData()}:{server.port}/"
+        data = BytesIO()
+        segno.make_qr(url).save(data, kind="png", scale=6)
+        image = QPixmap()
+        image.loadFromData(data.getvalue())
+        qr.setPixmap(image)
+        link.setText(f'<a href="{url}">{url}</a>')
+
+    timer = QTimer(dialog)
+    timer.timeout.connect(lambda: dialog.reject() if server.loop.is_closed() else None)
+    timer.start(500)
+    addresses.currentIndexChanged.connect(address_changed)
+    address_changed()
+    dialog.exec()
+
 def main() -> int:
     parser = ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -227,6 +269,7 @@ def main() -> int:
     tray = QSystemTrayIcon()
     menu = QMenu()
     surface = None
+    server = None
     try:
         settings = ConfigFile(args.config)
         surface = Surface(settings.config, args.at)
@@ -240,6 +283,34 @@ def main() -> int:
         menu.addAction("模拟时间…", lambda: simulate(surface))
         menu.addAction("跟随系统时间", lambda: surface.set_time())
         menu.addSeparator()
+        manage = menu.addAction("局域网管理…")
+
+        def configure_remote() -> None:
+            nonlocal server
+            options = settings.config.get("remote", {})
+            enabled = not checking and options.get("enabled", False)
+            port = options.get("port", REMOTE_PORT)
+            manage.setVisible(enabled)
+            if server and (not enabled or server.port != port):
+                server.close()
+                server = None
+            if enabled and server is None:
+                try:
+                    server = Remote(settings, port, "0.0.0.0")
+                except OSError:
+                    manage.setText(f"管理端口 {port} 不可用 · 点击重试")
+                else:
+                    manage.setText("局域网管理…")
+
+        def open_remote() -> None:
+            configure_remote()
+            if server:
+                show_remote(server)
+            else:
+                QMessageBox.warning(None, "Kebiao", "无法启动局域网服务，请检查 remote.port。")
+
+        manage.triggered.connect(open_remote)
+        configure_remote()
         menu.addAction("退出桌面课表", app.quit)
         tray.setContextMenu(menu)
         tray.show()
@@ -277,6 +348,7 @@ def main() -> int:
                 app.quit()
             elif settings.reload():
                 surface.set_config(settings.config)
+                configure_remote()
 
         timer = QTimer()
         timer.timeout.connect(poll)
@@ -290,6 +362,8 @@ def main() -> int:
         return 1
     finally:
         tray.hide()
+        if server:
+            server.close()
         if surface is not None:
             surface.close()
         close(stop)

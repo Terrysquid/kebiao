@@ -47,8 +47,22 @@
 
 - `duty` 以当周周一的日期分组。`day` 是全天值日的星期，`task` 是周五大扫除的分工，`name` 是同学姓名。整周名单按填写顺序显示在课表另一侧，调课不改变名单。未排班的周留空。可模拟 `2026-09-07` 查看示例。
 - `extra_text` 按列表顺序显示在值日生下方。未排班时从该侧顶部开始。每项一行，`""` 留空一行，不自动换行。标题、日期和分隔线都可以自己写。填 `[]` 或省略此项即可隐藏。
-- `birthdays` 开启时，生日当天时钟下方会显示“同学甲、同学乙 生日快乐！”，次日零点恢复 `display.note`。模拟时这行仍只显示“模拟时间”。到设定时间，生日画面会临时替换课表。示例中两位同学同在 9 月 9 日过生日，模拟到 `2026-09-09 07:59:55` 可看到祝福，五秒后自动切回课表。时间从 `time` 起算，持续 `duration_minutes` 分钟，中途开机只显示剩余时间。将 `enabled` 设为 `false` 可关闭。请用本机配置保存真实名单，每人只需姓名和 `MM-DD` 格式的月日。
-- `remote` 预留远程管理开关，示例中已关闭。
+- `birthdays` 开启时，生日当天时钟下方会显示“同学甲、同学乙 生日快乐！”，次日零点恢复 `display.note`。模拟时这行仍只显示“模拟时间”。到设定时间，生日画面会临时替换课表。示例中两位同学同在 9 月 9 日过生日，模拟到 `2026-09-09 07:54:55` 可看到祝福，五秒后自动切回课表。时间从 `time` 起算，持续 `duration_minutes` 分钟，默认 10 分钟，中途开机只显示剩余时间。将 `enabled` 设为 `false` 可关闭。请用本机配置保存真实名单，每人只需姓名和 `MM-DD` 格式的月日。
+- 新示例默认开启局域网管理，使用 TCP 端口 `11457`。原有配置中 `remote.enabled` 为 `false` 或没有 `remote` 时保持关闭。修改开关或 `remote.port` 后保存即可。自检模式不启动服务。
+
+## 从手机或电脑管理白板
+
+白板和手机连到允许设备互访的可信局域网。右击课表托盘图标，选择“局域网管理”，扫码或打开窗口里的地址。白板本机可以选 `127.0.0.1`。要切换白板，修改网页左上角的 IP 和端口并按回车。这里只切换浏览器的连接目标。服务开关和监听端口只能在白板本机的 `settings.json` 中修改。
+
+- “文字”页的“作业/公告”、提示语、上课前和放学后共用一个“保存”按钮。作业/公告对应 `extra_text`，回车换行，删空后保存即可清空。
+- “外观”可以修改配色、课表位置和上课时显示的内容。
+- “课表”按开始时间分行，周一至周日各一列。直接填写课程或从 Excel 粘贴一块课程，留空表示无安排。选中课程后按住 Shift 点击同列另一格，可把中间所有格子填成这节课。首行固定从 `00:00` 开始。插入时间点会复制上一行的安排，删除时间点会把上一行延长到下一个时间点。
+- 表格下方的“调课”按日期选择实际使用的星期课表或放假。展开“课间设置”可指定哪些名称算休息，以及是否显示在白板侧栏。三处共用课表页的“保存”按钮。
+- “生日”可以开关祝福、设置开始时间和持续分钟数、增删同学或编辑姓名和生日月日。月日按 `MM-DD` 填写，例如 `09-09`。
+
+切换栏目会保留草稿。每次只保存当前表单，白板自动刷新。“文字”页会保留其他人对未编辑字段的更新。若多人修改了同一项，页面会提示冲突，整次修改都不会写入。请先复制草稿再刷新核对。首次从内置示例启动时，保存修改会创建本机 `settings.json`，不会改动内置示例。
+
+管理网页无需登录，局域网内能访问该地址的任何人都能查看和修改以上内容，包括生日名单。网页不开放值日名单和服务配置。服务使用 HTTP，仅在可信局域网中启用，不要转发到公网。
 
 ## 查询课表
 
@@ -96,6 +110,6 @@ python -m venv .venv
 
 ```powershell
 .\.venv\Scripts\python.exe .\main.py --check
-.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets\hbd.png:assets" .\main.py
+.\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets\hbd.png:assets" --add-data "$PWD\web:web" .\main.py
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

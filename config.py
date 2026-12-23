@@ -8,6 +8,9 @@ from tempfile import NamedTemporaryFile
 from typing import Any
 
 Config = dict[str, Any]
+FileVersion = tuple[Path, int, int, int]
+REMOTE_PORT = 11457
+BIRTHDAY_MINUTES = 10
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 DEFAULT_PATH = APP_DIR / "settings.json"
@@ -83,10 +86,12 @@ def _validate_extras(config: Config) -> None:
         if key in config:
             _check(isinstance(config[key], dict) and isinstance(config[key].get("enabled"), bool),
                    f"{key}.enabled", "应为布尔值")
+    port = config.get("remote", {}).get("port", REMOTE_PORT)
+    _check(type(port) is int and 1024 <= port <= 65535, "remote.port", "应为 1024 至 65535 的整数")
     if "birthdays" in config:
         birthdays = config["birthdays"]
         _time(birthdays.get("time"), "birthdays.time")
-        minutes = birthdays.get("duration_minutes")
+        minutes = birthdays.get("duration_minutes", BIRTHDAY_MINUTES)
         _check(type(minutes) is int and minutes > 0, "birthdays.duration_minutes", "应为正整数")
         students = birthdays.get("students")
         _check(isinstance(students, list), "birthdays.students", "应为学生列表")
@@ -130,7 +135,7 @@ def load_config(path: str | Path = DEFAULT_PATH) -> Config:
     validate_config(config)
     return config
 
-def save_config(config: Config, path: str | Path = DEFAULT_PATH) -> None:
+def save_config(config: Config, path: str | Path = DEFAULT_PATH, *, expected: FileVersion | None = None) -> None:
     validate_config(config)
     text = json.dumps(config, ensure_ascii=False, allow_nan=False, indent=2)
     path = Path(path)
@@ -138,11 +143,13 @@ def save_config(config: Config, path: str | Path = DEFAULT_PATH) -> None:
     try:
         with temp:
             temp.write(text + "\n")
+        if expected is not None and (file_version(expected[0]) != expected or (expected[0] != path and path.exists())):
+            raise FileExistsError("保存期间配置已变化")
         Path(temp.name).replace(path)
     finally:
         Path(temp.name).unlink(missing_ok=True)
 
-def _file_version(path: Path) -> tuple[Path, int, int, int]:
+def file_version(path: Path) -> FileVersion:
     info = path.stat()
     return path, info.st_ino, info.st_size, info.st_mtime_ns
 
@@ -150,7 +157,7 @@ class ConfigFile:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = DEFAULT_PATH if path is None else Path(path)
         self.source = EXAMPLE_PATH if path is None and not self.path.exists() else self.path
-        self.version = _file_version(self.source)
+        self.version = file_version(self.source)
         self.config = load_config(self.source)
 
     def reload(self) -> bool:
@@ -158,7 +165,7 @@ class ConfigFile:
             path = self.source
             if path != self.path and self.path.exists():
                 path = self.path
-            version = _file_version(path)
+            version = file_version(path)
         except OSError:
             return False
         if version == self.version:

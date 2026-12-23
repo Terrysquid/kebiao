@@ -2,7 +2,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from operator import attrgetter
-from config import Config, DAYS, validate_config
+from config import BIRTHDAY_MINUTES, Config, DAYS, validate_config
 
 DAY_NAMES = dict(zip(DAYS, "一二三四五六日"))
 
@@ -78,7 +78,7 @@ class Schedule:
         if birthdays.get("enabled"):
             start = time.fromisoformat(birthdays["time"])
             self.birthday_start = timedelta(seconds=time_to_number(start))
-            self.birthday_duration = birthdays["duration_minutes"] * 60
+            self.birthday_duration = birthdays.get("duration_minutes", BIRTHDAY_MINUTES) * 60
             for student in birthdays["students"]:
                 self.birthdays.setdefault(student["date"], []).append(student["name"])
         display = config.get("display", {})

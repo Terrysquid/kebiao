@@ -67,7 +67,7 @@
   "birthdays": {
     "enabled": true,
     "time": "07:45",
-    "duration_minutes": 15,
+    "duration_minutes": 10,
     "students": [
       {"name": "同学甲", "date": "09-09"},
       {"name": "同学乙", "date": "09-09"}
@@ -86,6 +86,7 @@
     "note": "Survive in IB!"
   },
   "remote": {
-    "enabled": false
+    "enabled": true,
+    "port": 11457
   }
 }

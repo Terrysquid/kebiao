@@ -219,11 +219,19 @@ class ScheduleTest(unittest.TestCase):
     def test_birthday_window(self) -> None:
         names = ("同学甲", "同学乙")
         self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 7, 44, 59)), ())
-        for minute in (45, 50, 59):
+        for minute in (45, 50, 54):
             self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 7, minute)), names)
-        self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 8)), ())
+        self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 9, 7, 55)), ())
         self.assertEqual(self.schedule.birthday_at(datetime(2026, 9, 10, 7, 45)), ())
-        self.assertEqual(self.schedule.birthday_at(datetime(2027, 9, 9, 7, 59, 59)), names)
+        self.assertEqual(self.schedule.birthday_at(datetime(2027, 9, 9, 7, 54, 59)), names)
+
+    def test_default_birthday_duration(self) -> None:
+        del self.config["birthdays"]["duration_minutes"]
+        schedule = Schedule(self.config)
+        self.assertTrue(schedule.birthday_at(datetime(2026, 9, 9, 7, 54, 59)))
+        self.assertFalse(schedule.birthday_at(datetime(2026, 9, 9, 7, 55)))
+        self.config["birthdays"]["duration_minutes"] = 15
+        self.assertTrue(Schedule(self.config).birthday_at(datetime(2026, 9, 9, 7, 59, 59)))
 
     def test_disabled_and_empty_birthdays(self) -> None:
         now = datetime(2026, 9, 9, 7, 45)
