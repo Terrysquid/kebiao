@@ -18,6 +18,7 @@ from view import draw_birthday, draw_view, subtitle_band
 from config import Colors, Config, ConfigFile, REMOTE_PORT
 from remote import Remote, local_address
 from schedule import Schedule
+from startup import add_startup_action
 
 STOP_EVENT = r"Local\Kebiao.WorkerW.Demo.Stop"
 user = ct.WinDLL("user32", use_last_error=True)
@@ -78,6 +79,18 @@ def desktop_layers() -> tuple[int, int, int]:
             if wallpaper:
                 return wallpaper, icons, wallpaper
     raise RuntimeError("未识别桌面窗口层级，已取消显示。")
+
+def wait_for_desktop(stop: int) -> tuple[int, int, int] | None:
+    elapsed = QElapsedTimer()
+    elapsed.start()
+    while True:
+        try:
+            return desktop_layers()
+        except RuntimeError:
+            if elapsed.elapsed() >= 10000:
+                raise
+            if wait(stop, 500) == 0:
+                return None
 
 class Surface(QWidget):
     def __init__(self, config: Config, start: datetime | None = None) -> None:
@@ -145,8 +158,8 @@ class Surface(QWidget):
                 return
             draw_view(painter, self.size(), self.text, self.state, self.side, self.note, self.extra_text, self.colors)
 
-    def attach(self) -> None:
-        self.host, self.icons, self.wallpaper = desktop_layers()
+    def attach(self, layers: tuple[int, int, int]) -> None:
+        self.host, self.icons, self.wallpaper = layers
         self.raised = self.host != self.wallpaper
         h = self.hwnd = int(self.winId())
         set_style(h, GWL_STYLE, (get_style(h, GWL_STYLE) & ~WS_POPUP) | WS_CHILD)
@@ -272,8 +285,11 @@ def main() -> int:
     server = None
     try:
         settings = ConfigFile(args.config)
+        layers = wait_for_desktop(stop)
+        if layers is None:
+            return 0
         surface = Surface(settings.config, args.at)
-        surface.attach()
+        surface.attach(layers)
         tray.setIcon(QIcon(str(Path(__file__).parent / "assets" / "kebiao.ico")))
         tray.setToolTip("Kebiao · 桌面课表")
         menu.addAction("模拟时间…", lambda: simulate(surface))
@@ -307,6 +323,8 @@ def main() -> int:
 
         manage.triggered.connect(open_remote)
         configure_remote()
+        add_startup_action(menu, args.config)
+        menu.addSeparator()
         menu.addAction("退出桌面课表", app.quit)
         tray.setContextMenu(menu)
         tray.show()

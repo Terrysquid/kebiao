@@ -8,7 +8,9 @@
 
 右击托盘图标选“模拟时间…”，填入 `2026-09-07 08:39:55`，五秒后画面会从上课切换到课间。选“跟随系统时间”回到现在。模拟只影响课表，退出后自动清除。
 
-`main.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸和原有启动设置。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
+右击托盘图标，勾选“开机自启动”后，当前 Windows 用户登录时会自动启动课表。默认关闭。取消勾选会移除启动文件夹里的 `Kebiao.lnk`。双击 EXE 退出只结束本次运行，下次登录仍会启动。移动程序前请先取消勾选，移好后再开启。
+
+`main.py` 将课表放在主屏图标下方，每秒刷新时钟和变化的倒计时，保留系统壁纸。启动时若桌面尚未就绪，会在约 10 秒内重试。Windows 11 25H2 已通过本机自检，Windows 10 待实机验证。Explorer 重启或显示配置变化后可退出重开。
 
 `clock.py` 沿用 4.1.1 的米色背景、深灰文字和华文楷体，缺少字体时尝试楷体和微软雅黑 UI。时钟和课表共用旧版的 `number_to_time()`。
 
@@ -51,6 +53,10 @@
 - 新示例默认开启局域网管理，使用 TCP 端口 `11457`。原有配置中 `remote.enabled` 为 `false` 或没有 `remote` 时保持关闭。修改开关或 `remote.port` 后保存即可。自检模式不启动服务。
 
 ## 从手机或电脑管理白板
+
+首次部署时，先把整个文件夹解压到固定位置。若同一局域网的手机无法连接，右键点击与 `kebiao.exe` 同目录的 [防火墙配置.bat](防火墙配置.bat)，选择“以管理员身份运行”。多张网卡可用时，选择白板连接教室网络的那一张。学校统一管理的设备请联系网管。
+
+脚本读取 `settings.json` 中的管理端口，为当前程序、网卡、网络类型和 IPv4 子网设置 TCP 入站规则 `Kebiao - LAN HTTP`。移动程序、更换网段或修改端口后，重新运行即可更新这条规则。要预览配置，在发布目录的 PowerShell 中运行 `.\防火墙配置.bat --check`。要撤销，可在 `wf.msc` 的入站规则中删除该规则。
 
 白板和手机连到允许设备互访的可信局域网。右击课表托盘图标，选择“局域网管理”，扫码或打开窗口里的地址。白板本机可以选 `127.0.0.1`。要切换白板，修改网页左上角的 IP 和端口并按回车。这里只切换浏览器的连接目标。服务开关和监听端口只能在白板本机的 `settings.json` 中修改。
 
@@ -112,5 +118,6 @@ python -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe .\main.py --check
 .\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --icon "$PWD\assets\kebiao.ico" --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets:assets" --add-data "$PWD\web:web" .\main.py
+Copy-Item -LiteralPath .\防火墙配置.bat -Destination .\dist\kebiao
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```
