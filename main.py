@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 import segno
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtNetwork import QNetworkInterface
@@ -93,6 +93,8 @@ def wait_for_desktop(stop: int) -> tuple[int, int, int] | None:
                 return None
 
 class Surface(QWidget):
+    changed = Signal()
+
     def __init__(self, config: Config, start: datetime | None = None) -> None:
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setWindowTitle("Kebiao")
@@ -137,6 +139,7 @@ class Surface(QWidget):
         self.state = self.schedule.at(now)
         names = self.schedule.birthday_at(now)
         note = self.schedule.note_at(now) if self.start is None else "模拟时间"
+        self.clock_timer.start(1000 - now.microsecond // 1000)
         if previous is None or names != self.birthday or note != self.note:
             self.birthday = names
             self.note = note
@@ -149,14 +152,19 @@ class Surface(QWidget):
                 self.update(clock_band(self.size()))
                 if self.state.subtitle != previous.subtitle:
                     self.update(subtitle_band(self.size()))
-        self.clock_timer.start(1000 - now.microsecond // 1000)
+        else:
+            return
+        self.changed.emit()
+
+    def draw(self, target: QWidget) -> None:
+        with QPainter(target) as painter:
+            if self.birthday:
+                draw_birthday(painter, target.size(), self.birthday)
+                return
+            draw_view(painter, target.size(), self.text, self.state, self.side, self.note, self.extra_text, self.colors)
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        with QPainter(self) as painter:
-            if self.birthday:
-                draw_birthday(painter, self.size(), self.birthday)
-                return
-            draw_view(painter, self.size(), self.text, self.state, self.side, self.note, self.extra_text, self.colors)
+        self.draw(self)
 
     def attach(self, layers: tuple[int, int, int]) -> None:
         self.host, self.icons, self.wallpaper = layers
@@ -203,6 +211,29 @@ class Surface(QWidget):
             checks["background"] = pixels == {self.colors.background.lower()}
         return {"mode": "raised" if self.raised else "classic", "rect": size,
                 "colors": sorted(pixels), **checks, "ok": all(checks.values())}
+
+class FullScreen(QWidget):
+    def __init__(self, surface: Surface) -> None:
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.surface = surface
+        self.setScreen(QApplication.primaryScreen())
+        self.setCursor(Qt.BlankCursor)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.setAttribute(Qt.WA_AcceptTouchEvents)
+        surface.changed.connect(self.update)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        self.surface.draw(self)
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() in (QEvent.MouseButtonPress, QEvent.TouchBegin, QEvent.TouchUpdate):
+            event.accept()
+            return True
+        if event.type() in (QEvent.TouchEnd, QEvent.MouseButtonRelease):
+            event.accept()
+            self.hide()
+            return True
+        return super().event(event)
 
 def simulate(surface: Surface) -> None:
     dialog = QDialog()
@@ -292,6 +323,9 @@ def main() -> int:
         surface.attach(layers)
         tray.setIcon(QIcon(str(Path(__file__).parent / "assets" / "kebiao.ico")))
         tray.setToolTip("Kebiao · 桌面课表")
+        fullscreen = FullScreen(surface)
+        menu.addAction("全屏", fullscreen.showFullScreen)
+        menu.addSeparator()
         menu.addAction("模拟时间…", lambda: simulate(surface))
         menu.addAction("跟随系统时间", lambda: surface.set_time())
         menu.addSeparator()

@@ -3,12 +3,15 @@ from datetime import datetime
 import os
 from pathlib import Path
 import unittest
-from PySide6.QtCore import QRect, QSize
-from PySide6.QtGui import QColor, QFontDatabase, QGuiApplication, QImage, QPainter
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
 from config import Colors, load_config
 from schedule import Schedule
+from main import FullScreen, Surface
 
 EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
 
@@ -25,7 +28,7 @@ class TimeTest(unittest.TestCase):
 class RenderingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = QGuiApplication.instance() or QGuiApplication(["test", "-platform", "offscreen"])
+        cls.app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
         for name in ("STKAITI.TTF", "simkai.ttf", "msyh.ttc", "segoeui.ttf"):
             path = Path(os.environ.get("WINDIR", "C:/Windows"), "Fonts", name)
             if path.is_file() and QFontDatabase.addApplicationFont(str(path)) >= 0:
@@ -187,6 +190,37 @@ class RenderingTest(unittest.TestCase):
             self.assertEqual(render(("通知",), side).copy(x, 245, 640, 45), original.copy(x, 245, 640, 45))
             self.assertNotEqual(long_line.copy(x, 425, 640, 45), original.copy(x, 425, 640, 45))
             self.assertEqual(long_line.copy(x, 485, 640, 200), original.copy(x, 485, 640, 200))
+
+    def test_fullscreen(self) -> None:
+        surface = Surface(load_config(EXAMPLE), datetime(2026, 9, 7, 8, 39))
+        self.addCleanup(surface.close)
+        window = FullScreen(surface)
+        self.addCleanup(window.close)
+        surface.show()
+        self.assertFalse(window.isVisible())
+        window.showFullScreen()
+        self.app.processEvents()
+        self.assertTrue(window.isFullScreen())
+        self.assertEqual(window.geometry(), self.app.primaryScreen().geometry())
+        self.assertEqual(window.grab().toImage(), surface.grab().toImage())
+        QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(1, 1))
+        self.assertTrue(window.isVisible())
+        QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, QPoint(1, 1))
+        self.assertFalse(window.isVisible())
+        self.assertTrue(surface.isVisible())
+
+        window.showFullScreen()
+        surface.set_time(datetime(2026, 9, 9, 7, 45))
+        self.app.processEvents()
+        self.assertTrue(surface.birthday)
+        self.assertEqual(window.grab().toImage(), surface.grab().toImage())
+        device = QTest.createTouchDevice()
+        point = window.rect().bottomRight() - QPoint(1, 1)
+        QTest.touchEvent(window, device).press(0, point, window).commit()
+        self.assertTrue(window.isVisible())
+        QTest.touchEvent(window, device).release(0, point, window).commit()
+        self.assertFalse(window.isVisible())
+        self.assertTrue(surface.isVisible())
 
     def test_partial_repaint(self) -> None:
         schedule = Schedule(load_config(EXAMPLE))
