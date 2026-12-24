@@ -6,7 +6,7 @@ import unittest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog
 from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
 from config import Colors, load_config
@@ -221,6 +221,30 @@ class RenderingTest(unittest.TestCase):
         QTest.touchEvent(window, device).release(0, point, window).commit()
         self.assertFalse(window.isVisible())
         self.assertTrue(surface.isVisible())
+
+    def test_fullscreen_over_dialog(self) -> None:
+        surface = Surface(load_config(EXAMPLE), datetime(2026, 9, 9, 7, 45))
+        self.addCleanup(surface.close)
+        dialog = QDialog()
+        self.addCleanup(dialog.close)
+        dialog.setModal(True)
+        dialog.show()
+        window = FullScreen(surface)
+        self.addCleanup(window.close)
+        for action in ("click", "tap"):
+            with self.subTest(action=action):
+                window.showFullScreen()
+                self.app.processEvents()
+                self.assertIs(self.app.activeModalWidget(), window)
+                if action == "click":
+                    QTest.mouseClick(window.windowHandle(), Qt.LeftButton)
+                else:
+                    device = QTest.createTouchDevice()
+                    point = window.rect().center()
+                    QTest.touchEvent(window, device).press(0, point, window).commit()
+                    QTest.touchEvent(window, device).release(0, point, window).commit()
+                self.assertFalse(window.isVisible())
+                self.assertIs(self.app.activeModalWidget(), dialog)
 
     def test_partial_repaint(self) -> None:
         schedule = Schedule(load_config(EXAMPLE))

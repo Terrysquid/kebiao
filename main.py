@@ -216,6 +216,7 @@ class FullScreen(QWidget):
     def __init__(self, surface: Surface) -> None:
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.surface = surface
+        self.setWindowModality(Qt.ApplicationModal)
         self.setScreen(QApplication.primaryScreen())
         self.setCursor(Qt.BlankCursor)
         self.setAttribute(Qt.WA_OpaquePaintEvent)
