@@ -1,3 +1,4 @@
+import {fillDisplay, displayValues} from "./display.js"
 import {fillSchedule, scheduleValues} from "./schedule.js"
 import {fillDuty, dutyValues} from "./duty.js"
 
@@ -60,23 +61,13 @@ function addStudent(name = "", date = "") {
 
 document.querySelector("#birthdays .add").onclick = () => addStudent().focus()
 
-function syncHex(picker) {
-    const hex = picker.nextElementSibling
-    hex.value = picker.value
-    hex.setCustomValidity("")
-}
-
-function fill(form, data) {
+function fill(form, data, options) {
+    if (form.id === "display") return fillDisplay(data, options)
     const fields = form.elements
     if (form.id === "schedule") return fillSchedule(data)
     if (form.id === "duty") return fillDuty(data)
-    if (form.id !== "birthdays") {
-        const {colors, ...settings} = data
-        for (const [name, value] of Object.entries(settings)) fields[name].value = value
-        for (const [name, color] of Object.entries(colors || {})) {
-            fields[name].value = color
-            syncHex(fields[name])
-        }
+    if (form.id === "text") {
+        for (const [name, value] of Object.entries(data)) fields[name].value = value
     } else {
         fields.enabled.checked = data.enabled
         fields.time.value = data.time
@@ -91,10 +82,7 @@ function values(form) {
     if (form.id === "schedule") return scheduleValues()
     if (form.id === "duty") return dutyValues()
     if (form.id === "text") return Object.fromEntries(new FormData(form))
-    if (form.id === "display") {
-        const {background, text, break_text, ...settings} = Object.fromEntries(new FormData(form))
-        return {colors: {background, text, break_text}, ...settings}
-    }
+    if (form.id === "display") return displayValues()
     return {
         enabled: fields.enabled.checked,
         time: fields.time.value,
@@ -136,7 +124,7 @@ async function update(form, send) {
             return
         }
         const data = result[form.id]
-        if (!send || form.id === "text" || form.id === "display") fill(form, data)
+        if (!send || form.id === "text" || form.id === "display") fill(form, data, result.options)
         fields.disabled = false
         previous.set(form, {data, draft: JSON.stringify(values(form))})
         feedback.textContent = send ? "已保存" : ""
@@ -155,15 +143,7 @@ for (const form of forms) {
         event.preventDefault()
         if (!form.querySelector("button[type=submit]").disabled) update(form, true)
     }
-    form.oninput = event => {
-        const input = event.target
-        if (input.type === "color") syncHex(input)
-        if (input.matches(".hex")) {
-            const color = input.value.trim()
-            const valid = /^#?[\da-f]{6}$/i.test(color)
-            input.setCustomValidity(valid ? "" : "请输入 6 位十六进制颜色值，例如 #FFF5E1")
-            if (valid) input.previousElementSibling.value = "#" + color.slice(-6)
-        }
+    form.oninput = () => {
         form.querySelector("output").textContent = ""
     }
 }

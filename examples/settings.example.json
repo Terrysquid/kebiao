@@ -77,7 +77,25 @@
     "colors": {
       "background": "#fff5e1",
       "text": "#202020",
-      "break_text": "#cfc5b1"
+      "break_text": "#cfc5b1",
+      "stroke": "#fffaf0"
+    },
+    "layout": {
+      "clock_size": 40,
+      "clock_top": 100,
+      "note_size": 60,
+      "note_top": 160,
+      "title_size": 200,
+      "title_top": 350,
+      "subtitle_size": 120,
+      "subtitle_top": 600,
+      "schedule_size": 40,
+      "info_size": 40,
+      "line_spacing": 5,
+      "sidebar_top": 20,
+      "sidebar_margin": 20,
+      "sidebar_align": "outer",
+      "stroke_width": 0
     },
     "schedule_side": "left",
     "in_class": "time_range",

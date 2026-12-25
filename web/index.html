@@ -61,7 +61,8 @@
                         <input class="hex" id="break_text-hex" placeholder="#RRGGBB" spellcheck="false" autocomplete="off" required>
                     </div>
                 </div>
-                <div class="pair">
+                <div class="appearance-options">
+                    <label>字体<select name="font_file"></select></label>
                     <label>课表位置
                         <select name="schedule_side">
                             <option value="left">左侧</option>
@@ -75,6 +76,56 @@
                         </select>
                     </label>
                 </div>
+                <section>
+                    <div class="layout-heading">
+                        <h2>字号与位置</h2>
+                        <button type="button" id="reset-layout">恢复默认排版</button>
+                    </div>
+                    <small>按 1920 × 1080 填写像素值，其他分辨率自动缩放。</small>
+                    <div class="center-layout">
+                        <span>中间文字</span><span>字号</span><span>距顶部</span>
+                        <span>时钟</span>
+                        <input name="clock_size" type="number" aria-label="时钟字号" required>
+                        <input name="clock_top" type="number" aria-label="时钟距顶部" required>
+                        <span>提示语</span>
+                        <input name="note_size" type="number" aria-label="提示语字号" required>
+                        <input name="note_top" type="number" aria-label="提示语距顶部" required>
+                        <span>当前课程</span>
+                        <input name="title_size" type="number" aria-label="当前课程字号" required>
+                        <input name="title_top" type="number" aria-label="当前课程距顶部" required>
+                        <span>倒计时 / 时段</span>
+                        <input name="subtitle_size" type="number" aria-label="倒计时或时段字号" required>
+                        <input name="subtitle_top" type="number" aria-label="倒计时或时段距顶部" required>
+                    </div>
+                </section>
+                <section>
+                    <h2>两侧文字</h2>
+                    <div class="side-layout">
+                        <label>课表字号<input name="schedule_size" type="number" required></label>
+                        <label>值日和作业字号<input name="info_size" type="number" required></label>
+                        <label>行间距<input name="line_spacing" type="number" required></label>
+                        <label>距顶部<input name="sidebar_top" type="number" required></label>
+                        <label>左右边距<input name="sidebar_margin" type="number" required></label>
+                        <label>对齐方式
+                            <select name="sidebar_align">
+                                <option value="outer">靠外</option>
+                                <option value="center">居中</option>
+                                <option value="inner">靠内</option>
+                            </select>
+                        </label>
+                    </div>
+                </section>
+                <details>
+                    <summary>中间文字描边</summary>
+                    <div class="pair">
+                        <label>描边宽度（0 为关闭）<input name="stroke_width" type="number" required></label>
+                        <div class="stroke-color">
+                            <label for="stroke-hex">描边颜色</label>
+                            <input type="color" name="stroke" aria-label="描边取色器">
+                            <input class="hex" id="stroke-hex" placeholder="#RRGGBB" spellcheck="false" autocomplete="off" required>
+                        </div>
+                    </div>
+                </details>
             </fieldset>
             <footer>
                 <output role="status"></output>

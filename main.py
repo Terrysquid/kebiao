@@ -13,9 +13,9 @@ from PySide6.QtGui import QCloseEvent, QFontDatabase, QIcon, QPainter, QPaintEve
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtNetwork import QNetworkInterface
 from PySide6.QtWidgets import QComboBox, QLabel, QSystemTrayIcon, QVBoxLayout, QWidget
-from clock import clock_band, clock_text
+from clock import clock_band, clock_text, scaled
 from view import draw_birthday, draw_view, subtitle_band
-from config import APP_DIR, Colors, Config, ConfigFile, REMOTE_PORT, file_version
+from config import APP_DIR, DEFAULT_FONT, REMOTE_PORT, Colors, Config, ConfigFile, Layout, file_version
 from remote import Remote, local_address
 from schedule import Schedule
 from startup import add_startup_action
@@ -135,7 +135,8 @@ class Surface(QWidget):
     def set_config(self, config: Config) -> None:
         self.schedule = Schedule(config)
         display = config.get("display", {})
-        self.load_font(display.get("font_file", "STKAITI.TTF"))
+        self.load_font(display.get("font_file", DEFAULT_FONT))
+        self.text_layout = Layout(**display.get("layout", {}))
         self.colors = Colors(**display.get("colors", {}))
         self.side = display.get("schedule_side", "left")
         self.extra_text = tuple(config.get("extra_text", ()))
@@ -170,9 +171,10 @@ class Surface(QWidget):
                     self.state.duty != previous.duty):
                 self.update()
             else:
-                self.update(clock_band(self.size()))
+                padding = scaled(self.size(), self.text_layout.stroke_width + 2)
+                self.update(clock_band(self.size(), self.text_layout).adjusted(0, -padding, 0, padding))
                 if self.state.subtitle != previous.subtitle:
-                    self.update(subtitle_band(self.size()))
+                    self.update(subtitle_band(self.size(), self.text_layout).adjusted(0, -padding, 0, padding))
         else:
             return
         self.changed.emit()
@@ -183,7 +185,7 @@ class Surface(QWidget):
                 draw_birthday(painter, target.size(), self.birthday, self.font_families)
                 return
             draw_view(painter, target.size(), self.text, self.state, self.side, self.note,
-                      self.extra_text, self.colors, self.font_families)
+                      self.extra_text, self.colors, self.font_families, self.text_layout)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         self.draw(self)
@@ -403,12 +405,12 @@ def main() -> int:
             if args.snapshot and not surface.grab().save(str(args.snapshot)):
                 raise OSError("无法保存预览图")
             first_text = surface.text
-            first_frame = surface.grab(clock_band(surface.size())).toImage()
+            first_frame = surface.grab(clock_band(surface.size(), surface.text_layout)).toImage()
 
         def verify() -> None:
             report = surface.inspect()
             if checking:
-                current = surface.grab(clock_band(surface.size())).toImage()
+                current = surface.grab(clock_band(surface.size(), surface.text_layout)).toImage()
                 report["clock"] = surface.text
                 report["title"] = surface.state.title
                 report["subtitle"] = surface.state.subtitle

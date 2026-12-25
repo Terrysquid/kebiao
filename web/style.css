@@ -111,27 +111,44 @@ fieldset label { display: grid; gap: 6px; min-width: 0 }
     margin: 0;
 }
 .colors { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.colors > div {
+.colors > div, .stroke-color {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
     row-gap: 6px;
     align-items: center;
 }
-.colors label { grid-column: 1 / -1 }
-.colors input { height: 44px; margin: 0 }
-.colors input[type=color] {
+.colors label, .stroke-color label { grid-column: 1 / -1 }
+#display input[type=color], #display .hex { height: 44px; margin: 0 }
+#display input[type=color] {
     padding: 4px 6px;
     border-radius: 8px 0 0 8px;
     border-right: 0;
     cursor: pointer;
 }
 input[type=color]::-webkit-color-swatch { border: 1px solid #0002; border-radius: 4px }
-.colors .hex {
+#display .hex {
     padding: 8px;
     border-radius: 0 8px 8px 0;
     font: 16px/24px Consolas, monospace;
 }
-.colors .hex:invalid:not(:focus) { border-color: #a2371f }
+#display .hex:invalid:not(:focus) { border-color: #a2371f }
+.appearance-options, .side-layout, .center-layout {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 16px;
+}
+#display section, #display details { min-width: 0 }
+#display select { height: 44px; text-overflow: ellipsis }
+#display h2, #display summary { font-size: 18px; font-weight: 600; margin: 0 }
+#display summary { cursor: pointer }
+#display small { color: #70644f }
+#display details .pair, .side-layout { margin-top: 10px }
+.layout-heading { display: flex; align-items: center; justify-content: space-between }
+#reset-layout { padding: 4px 0 4px 10px; font-size: 14px; color: #185747 }
+#reset-layout:hover { text-decoration: underline }
+.center-layout { align-items: center; row-gap: 8px; margin-top: 12px }
+.center-layout span:nth-child(-n+3) { font-size: 14px; color: #70644f }
+.center-layout input { padding-block: 5px }
 .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer }
 .toggle input { width: 18px; height: 18px; margin: 0; accent-color: #185747 }
 .entry {
@@ -275,6 +292,10 @@ input[type=color]::-webkit-color-swatch { border: 1px solid #0002; border-radius
 }
 @media (max-width: 540px) {
     .colors, .pair { gap: 10px }
+    .appearance-options, .side-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+    .appearance-options label:first-child { grid-column: 1 / -1 }
+    .center-layout { grid-template-columns: 6.5em repeat(2, minmax(0, 1fr)); column-gap: 10px }
+    #display details .pair { grid-template-columns: minmax(0, 1fr) }
     .colors { grid-template-columns: minmax(0, 1fr) }
     .colors > div { grid-template-columns: 5em 44px minmax(0, 1fr) }
     .colors label { grid-column: auto }

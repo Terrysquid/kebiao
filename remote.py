@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 from threading import Thread
 from aiohttp import web
-from config import BIRTHDAY_MINUTES, Colors, Config, ConfigFile, REMOTE_PORT, duty_table, file_version, load_config, save_config
+from config import APP_DIR, BIRTHDAY_MINUTES, DEFAULT_FONT, LAYOUT_LIMITS, REMOTE_PORT, Colors, Config, ConfigFile, Layout
+from config import duty_table, file_version, load_config, save_config
 
 WEB = Path(__file__).parent / "web"
 SCHEDULE_FIELDS = ("periods", "week", "breaks", "visible_breaks", "overrides")
@@ -21,6 +22,13 @@ def local_address(address: str) -> bool:
 
 def error(status: int, message: str) -> web.Response:
     return web.json_response({"error": message}, status=status)
+
+def available_fonts() -> list[str]:
+    try:
+        files = (APP_DIR / "fonts").glob("*.ttf", case_sensitive=False)
+        return sorted((p.name for p in files if p.is_file()), key=str.casefold)
+    except OSError:
+        return []
 
 def page_data(config: Config, key: str) -> Config:
     if key == "text":
@@ -39,6 +47,8 @@ def page_data(config: Config, key: str) -> Config:
     if key == "display":
         return {
             "colors": asdict(Colors(**section.get("colors", {}))),
+            "layout": asdict(Layout(**section.get("layout", {}))),
+            "font_file": section.get("font_file", DEFAULT_FONT),
             "schedule_side": section.get("schedule_side", "left"),
             "in_class": section.get("in_class", "time_range")
         }
@@ -70,7 +80,13 @@ def update_page(config: Config, key: str, values: Config, current: Config) -> No
     if key == "display":
         colors = values["colors"]
         if not isinstance(colors, dict) or colors.keys() != current["colors"].keys():
-            raise ValueError("请设置背景、正文和课间文字颜色")
+            raise ValueError("请设置背景、正文、课间文字和描边颜色")
+        layout = values["layout"]
+        if not isinstance(layout, dict) or layout.keys() != current["layout"].keys():
+            raise ValueError("请填写完整的字号和位置设置")
+        font = values["font_file"]
+        if font not in ("", current["font_file"]) and font not in available_fonts():
+            raise ValueError("请从白板的 fonts 文件夹中选择字体")
     elif key == "birthdays":
         students = values["students"]
         if not isinstance(students, list) or any(not isinstance(s, dict) or s.keys() != {"name", "date"} for s in students):
@@ -93,7 +109,7 @@ class Remote:
 
     async def start(self, host: str, port: int) -> int:
         app = web.Application(middlewares=[self.check_request], client_max_size=65536)
-        for name in ("index.html", "app.js", "sheet.js", "schedule.js", "duty.js", "style.css"):
+        for name in ("index.html", "app.js", "display.js", "sheet.js", "schedule.js", "duty.js", "style.css"):
             app.router.add_get("/" if name == "index.html" else "/" + name, self.asset)
         route = "/api/{page:text|display|schedule|duty|birthdays}"
         app.router.add_get(route, self.settings_page)
@@ -180,7 +196,10 @@ class Remote:
                     except ValueError as exc:
                         return error(400, str(exc))
                     current = page_data(config, key)
-            return web.json_response({key: current})
+            result = {key: current}
+            if key == "display":
+                result["options"] = {"fonts": available_fonts(), "defaults": asdict(Layout()), "limits": LAYOUT_LIMITS}
+            return web.json_response(result)
         except FileExistsError:
             return error(409, "配置已变化，请复制草稿后刷新页面")
         except (OSError, ValueError, RecursionError):

@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMenu
 from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
-from config import Colors, load_config
+from config import Colors, Layout, load_config
 from schedule import Schedule
 from main import FullScreen, SimulationDialog, Surface
 
@@ -306,6 +306,32 @@ class RenderingTest(unittest.TestCase):
                 self.assertFalse(window.isVisible())
                 self.assertIs(self.app.activeModalWidget(), dialog)
 
+    def test_custom_layout(self) -> None:
+        config = load_config(EXAMPLE)
+        surface = Surface(config, datetime(2026, 9, 7, 8, 10))
+        self.addCleanup(surface.close)
+        window = FullScreen(surface)
+        self.addCleanup(window.close)
+        surface.resize(1920, 1080)
+        window.resize(surface.size())
+        self.enterContext(patch.object(surface, "now", return_value=surface.start))
+        original = surface.grab().toImage()
+        config["display"]["layout"] = {"clock_top": 30, "clock_size": 52, "subtitle_top": 790,
+                                       "schedule_size": 32, "info_size": 28, "sidebar_top": 85,
+                                       "sidebar_margin": 48, "line_spacing": 14, "sidebar_align": "center"}
+        surface.set_config(config)
+        image = surface.grab().toImage()
+        self.assertEqual(image, window.grab().toImage())
+        self.assertEqual(surface.text_layout.title_size, 200)
+        self.assertEqual(clock_size(QSize(960, 540), surface.text_layout), 26)
+        self.assertEqual(subtitle_band(QSize(960, 540), surface.text_layout).top(), 395)
+        for area in (QRect(600, 20, 720, 130), QRect(500, 790, 920, 180),
+                     QRect(0, 0, 380, 500), QRect(1440, 0, 480, 500)):
+            self.assertNotEqual(image.copy(area), original.copy(area))
+        del config["display"]["layout"]
+        surface.set_config(config)
+        self.assertEqual(surface.grab().toImage(), original)
+
     def test_partial_repaint(self) -> None:
         schedule = Schedule(load_config(EXAMPLE))
         size = QSize(1920, 1080)
@@ -314,14 +340,16 @@ class RenderingTest(unittest.TestCase):
         lines = ("通知", "", "今天换教室", "请提前五分钟到场")
         before = datetime(2026, 9, 7, 9, 28, 59)
         after = datetime(2026, 9, 7, 9, 29)
-        with QPainter(canvas) as painter:
-            draw_view(painter, size, clock_text(before), schedule.at(before), "left", "", lines)
-            for region in (clock_band(size), subtitle_band(size)):
-                painter.setClipRect(region)
-                draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines)
-        with QPainter(expected) as painter:
-            draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines)
-        self.assertEqual(canvas, expected)
+        for layout in (Layout(), Layout(clock_top=45, clock_size=56, subtitle_top=710,
+                                        subtitle_size=95, stroke_width=3, sidebar_align="inner")):
+            with QPainter(canvas) as painter:
+                draw_view(painter, size, clock_text(before), schedule.at(before), "left", "", lines, layout=layout)
+                for region in (clock_band(size, layout), subtitle_band(size, layout)):
+                    painter.setClipRect(region)
+                    draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines, layout=layout)
+            with QPainter(expected) as painter:
+                draw_view(painter, size, clock_text(after), schedule.at(after), "left", "", lines, layout=layout)
+            self.assertEqual(canvas, expected)
 
 if __name__ == "__main__":
     unittest.main()

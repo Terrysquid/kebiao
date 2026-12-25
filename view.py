@@ -1,59 +1,52 @@
 from pathlib import Path
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPixmap
-from clock import FONT_FAMILIES, SMALLSIZE, clock_size, draw_clock, draw_text, scaled
-from config import Colors
+from clock import FONT_FAMILIES, clock_band, draw_clock, draw_text, scaled, text_band
+from config import Colors, Layout
 from schedule import Period, ScheduleState
 
-SCHEDULEPOSX = 1900
-SCHEDULEPOSY = 20
-SCHEDULESPACE = 5
-TINYPOS = 160
-TITLEPOS = 350
-SUBTITLEPOS = 600
-TINYSIZE = 60
-TITLESIZE = 200
-SUBTITLESIZE = 120
+def subtitle_band(screen: QSize, layout: Layout = Layout()) -> QRect:
+    return text_band(screen, layout.subtitle_top, layout.subtitle_size)
 
-def subtitle_band(screen: QSize) -> QRect:
-    top = round(SUBTITLEPOS * screen.height() / 1080)
-    return QRect(0, top, screen.width(), round(1.5 * scaled(screen, SUBTITLESIZE)))
-
-def sidebar_layout(screen: QSize) -> tuple[int, int, int]:
-    margin = scaled(screen, 1920 - SCHEDULEPOSX)
-    top = scaled(screen, SCHEDULEPOSY)
-    step = scaled(screen, SMALLSIZE + SCHEDULESPACE)
+def sidebar_layout(screen: QSize, layout: Layout, size: int) -> tuple[int, int, int]:
+    margin = scaled(screen, layout.sidebar_margin)
+    top = scaled(screen, layout.sidebar_top)
+    step = scaled(screen, size + layout.line_spacing)
     return margin, top, step
 
-def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], side: str, colors: Colors) -> None:
+def offsets(widths: list[float], align: str) -> list[float]:
+    factor = {"outer": 0, "center": 0.5, "inner": 1}[align]
+    widest = max(widths)
+    return [(widest - w) * factor for w in widths]
+
+def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], side: str,
+                 colors: Colors, layout: Layout) -> None:
     if not rows:
         return
-    margin, start, step = sidebar_layout(screen)
+    margin, start, step = sidebar_layout(screen, layout, layout.schedule_size)
     limit = max(1, screen.width() // 5 - 2 * margin)
     scale = min(1, (screen.height() * 0.92 - start) / (len(rows) * step))
     font = painter.font()
-    font.setPixelSize(max(1, round(clock_size(screen) * scale)))
+    font.setPixelSize(max(1, round(scaled(screen, layout.schedule_size) * scale)))
     metrics = QFontMetricsF(font, painter.device())
     painter.setFont(font)
-    for index, row in enumerate(rows):
-        text = metrics.elidedText(row.name or "", Qt.ElideRight, limit)
-        x = margin if side == "left" else screen.width() - margin - metrics.horizontalAdvance(text)
+    texts = [metrics.elidedText(row.name or "", Qt.ElideRight, limit) for row in rows]
+    widths = [metrics.horizontalAdvance(text) for text in texts]
+    for index, offset in enumerate(offsets(widths, layout.sidebar_align)):
+        x = margin + offset if side == "left" else screen.width() - margin - offset - widths[index]
         y = start + index * step * scale + font.pixelSize()
-        painter.setPen(QColor(colors.break_text if row.is_break else colors.text))
-        painter.drawText(QPointF(x, y), text)
+        painter.setPen(QColor(colors.break_text if rows[index].is_break else colors.text))
+        painter.drawText(QPointF(x, y), texts[index])
 
-def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str) -> tuple[int, int, int]:
-    note_limit = title_limit = subtitle_limit = round(screen.width() * 0.6)
+def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str,
+              layout: Layout, bands: tuple[QRect, ...]) -> list[int]:
+    limits = [round(screen.width() * 0.6)] * len(bands)
     if not rows:
-        return note_limit, title_limit, subtitle_limit
-    margin, start, step = sidebar_layout(screen)
-    size = clock_size(screen)
+        return limits
+    margin, start, step = sidebar_layout(screen, layout, layout.info_size)
+    size = scaled(screen, layout.info_size)
     width = max(1, screen.width() // 3 - 2 * margin)
     height = max(1, screen.height() * 0.92 - start)
-    note_y = round(TINYPOS * screen.height() / 1080)
-    note_bottom = note_y + scaled(screen, TINYSIZE)
-    title_y = round(TITLEPOS * screen.height() / 1080)
-    subtitle = subtitle_band(screen)
     font = painter.font()
     font.setPixelSize(size)
     metrics = QFontMetricsF(font, painter.device())
@@ -63,20 +56,17 @@ def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str
     painter.translate(margin if side == "left" else screen.width() - margin, start)
     painter.scale(scale, scale)
     painter.setFont(font)
-    for index, row in enumerate(rows):
-        x = 0 if side == "left" else -widths[index]
-        painter.drawText(QPointF(x, size + index * step), row)
+    for index, offset in enumerate(offsets(widths, layout.sidebar_align)):
+        x = offset if side == "left" else -widths[index] - offset
+        painter.drawText(QPointF(x, size + index * step), rows[index])
         top = start + index * step * scale
         bottom = top + step * scale
-        space = round(screen.width() - 2 * (widths[index] * scale + 2 * margin))
-        if bottom > note_y and top < note_bottom:
-            note_limit = min(note_limit, space)
-        if bottom >= title_y and top < subtitle.top():
-            title_limit = min(title_limit, space)
-        if bottom >= subtitle.top() and top <= subtitle.bottom():
-            subtitle_limit = min(subtitle_limit, space)
+        space = round(screen.width() - 2 * ((widths[index] + offset) * scale + 2 * margin))
+        for i, band in enumerate(bands):
+            if bottom > band.top() and top <= band.bottom():
+                limits[i] = min(limits[i], space)
     painter.restore()
-    return note_limit, title_limit, subtitle_limit
+    return limits
 
 def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...], families: tuple[str, ...] = ()) -> None:
     width, height = screen.width(), screen.height()
@@ -105,20 +95,26 @@ def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...], fami
 
 def draw_view(painter: QPainter, screen: QSize, clock: str, state: ScheduleState,
               side: str, note: str, extra_text: tuple[str, ...] = (), colors: Colors = Colors(),
-              families: tuple[str, ...] = ()) -> None:
+              families: tuple[str, ...] = (), layout: Layout = Layout()) -> None:
     painter.setFont(QFont([*families, *FONT_FAMILIES]))
-    width, height = screen.width(), screen.height()
     rows = ("值日生", *state.duty) if state.duty else ()
     if state.duty and extra_text:
         rows += ("",)
     rows += tuple(line for item in extra_text for line in item.split("\n"))
-    painter.fillRect(0, 0, width, height, QColor(colors.background))
-    draw_sidebar(painter, screen, state.sidebar, side, colors)
+    painter.fillRect(0, 0, screen.width(), screen.height(), QColor(colors.background))
+    draw_sidebar(painter, screen, state.sidebar, side, colors, layout)
     painter.setPen(QColor(colors.text))
     info_side = "right" if side == "left" else "left"
-    note_limit, title_limit, subtitle_limit = draw_info(painter, screen, rows, info_side)
-    draw_clock(painter, screen, clock)
-    if note:
-        draw_text(painter, width, round(TINYPOS * height / 1080), note, scaled(screen, TINYSIZE), note_limit)
-    draw_text(painter, width, round(TITLEPOS * height / 1080), state.title, scaled(screen, TITLESIZE), title_limit)
-    draw_text(painter, width, subtitle_band(screen).top(), state.subtitle, scaled(screen, SUBTITLESIZE), subtitle_limit)
+    bands = (clock_band(screen, layout), text_band(screen, layout.note_top, layout.note_size),
+             text_band(screen, layout.title_top, layout.title_size), subtitle_band(screen, layout))
+    limits = draw_info(painter, screen, rows, info_side, layout, bands)
+    stroke = None
+    if layout.stroke_width:
+        stroke = QPen(QColor(colors.stroke), 2 * scaled(screen, layout.stroke_width))
+        stroke.setJoinStyle(Qt.RoundJoin)
+    draw_clock(painter, screen, clock, layout, limits[0], stroke)
+    texts = (note, state.title, state.subtitle)
+    sizes = (layout.note_size, layout.title_size, layout.subtitle_size)
+    for i, (text, size) in enumerate(zip(texts, sizes), 1):
+        if text:
+            draw_text(painter, screen.width(), bands[i].top(), text, scaled(screen, size), limits[i], stroke)

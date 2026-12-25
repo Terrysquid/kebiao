@@ -71,19 +71,47 @@ class RemoteTest(unittest.TestCase):
         self.config["display"]["theme"] = "classic"
         save_config(self.config, self.path)
         result = self.request(page="display")
-        self.assertEqual(set(result), {"display"})
+        self.assertEqual(set(result), {"display", "options"})
+        self.assertEqual(result["options"]["defaults"], self.config["display"]["layout"])
         current = result["display"]
         self.assertNotIn("theme", current)
-        self.assertEqual(set(current), {"colors", "schedule_side", "in_class"})
+        self.assertEqual(set(current), {"colors", "layout", "font_file", "schedule_side", "in_class"})
         updated = {**current, "colors": {**current["colors"], "background": "#abcdef"}}
         data = {"previous": current, "display": updated}
         self.request(self.edit_text(extra_text="作业"))
-        self.assertEqual(self.request(data, page="display"), {"display": updated})
+        self.assertEqual(self.request(data, page="display")["display"], updated)
         self.request(data, 409, page="display")
         self.config["display"].update(updated)
         self.config["extra_text"] = ["作业"]
         self.assertTrue(self.settings.reload())
         self.assertEqual(self.settings.config, self.config)
+
+    def test_display_layout_and_fonts(self) -> None:
+        del self.config["display"]["layout"]
+        del self.config["display"]["colors"]["stroke"]
+        save_config(self.config, self.path)
+        folder = self.path.parent / "fonts"
+        folder.mkdir()
+        for name in ("新字体.TTF", "notes.txt"):
+            (folder / name).touch()
+        with patch("remote.APP_DIR", self.path.parent):
+            result = self.request(page="display")
+            self.assertEqual(result["options"]["fonts"], ["新字体.TTF"])
+            current = result["display"]
+            self.assertEqual(current["layout"], result["options"]["defaults"])
+            layout = dict(current["layout"], line_spacing=12, info_size=32, sidebar_align="center")
+            updated = dict(current, layout=layout, font_file="新字体.TTF")
+            data = {"previous": current, "display": updated}
+            self.request(data, page="display")
+            self.assertTrue(self.settings.reload())
+            self.config["display"].update(updated)
+            self.assertEqual(self.settings.config, self.config)
+            self.request(data, 409, page="display")
+            for invalid in ({"layout": {}}, {"layout": dict(layout, clock_size=True)},
+                            {"layout": dict(layout, title_top=550)}, {"layout": dict(layout, line_spacing=-1)},
+                            {"font_file": "../bad.ttf"}, {"font_file": "missing.ttf"}):
+                self.request({"previous": updated, "display": {**updated, **invalid}}, 400, page="display")
+            self.assertEqual(load_config(self.path), self.config)
 
     def test_save_text_once(self) -> None:
         display = self.request(page="display")["display"]

@@ -1,7 +1,7 @@
 import json
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
 from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -11,6 +11,7 @@ Config = dict[str, Any]
 FileVersion = tuple[Path, int, int, int]
 REMOTE_PORT = 11457
 BIRTHDAY_MINUTES = 10
+DEFAULT_FONT = "STKAITI.TTF"
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 DEFAULT_PATH = APP_DIR / "settings.json"
@@ -21,6 +22,32 @@ class Colors:
     background: str = "#fff5e1"
     text: str = "#202020"
     break_text: str = "#cfc5b1"
+    stroke: str = "#fffaf0"
+
+COLOR_KEYS = {f.name for f in fields(Colors)}
+
+def _pixels(default: int, minimum: int, maximum: int) -> int:
+    return field(default=default, metadata={"min": minimum, "max": maximum})
+
+@dataclass(frozen=True)
+class Layout:
+    clock_size: int = _pixels(40, 12, 120)
+    clock_top: int = _pixels(100, 0, 980)
+    note_size: int = _pixels(60, 12, 180)
+    note_top: int = _pixels(160, 0, 980)
+    title_size: int = _pixels(200, 16, 360)
+    title_top: int = _pixels(350, 0, 980)
+    subtitle_size: int = _pixels(120, 12, 240)
+    subtitle_top: int = _pixels(600, 0, 980)
+    schedule_size: int = _pixels(40, 12, 96)
+    info_size: int = _pixels(40, 12, 96)
+    line_spacing: int = _pixels(5, 0, 80)
+    sidebar_top: int = _pixels(20, 0, 720)
+    sidebar_margin: int = _pixels(20, 0, 120)
+    sidebar_align: str = "outer"
+    stroke_width: int = _pixels(0, 0, 8)
+
+LAYOUT_LIMITS = {f.name: dict(f.metadata) for f in fields(Layout) if f.metadata}
 
 def _check(ok: bool, field: str, message: str) -> None:
     if not ok:
@@ -103,6 +130,24 @@ def duty_table(duty: Config) -> Config:
         weeks[monday] = ["、".join(names) or None for names in row]
     return {"tasks": headers, "weeks": weeks}
 
+def _validate_layout(data: Config) -> None:
+    _check(isinstance(data, dict), "display.layout", "应为对象")
+    for key, value in data.items():
+        name = f"display.layout.{key}"
+        if key == "sidebar_align":
+            _check(value in ("outer", "center", "inner"), name, "应为 outer、center 或 inner")
+            continue
+        _check(key in LAYOUT_LIMITS, name, "不是有效的排版项")
+        bounds = LAYOUT_LIMITS[key]
+        low, high = bounds["min"], bounds["max"]
+        _check(type(value) is int and low <= value <= high, name, f"应为 {low} 至 {high} 的整数")
+    layout = Layout(**data)
+    rows = (("时钟", layout.clock_top, layout.clock_size), ("提示语", layout.note_top, layout.note_size),
+            ("当前课程", layout.title_top, layout.title_size), ("倒计时", layout.subtitle_top, layout.subtitle_size))
+    for (previous, top, size), (name, next_top, _) in zip(rows, rows[1:]):
+        _check(top + size <= next_top, f"{previous}与{name}重叠，", f"请将{name}距顶部设为至少 {top + size} 像素，或缩小{previous}字号")
+    _check(layout.subtitle_top + layout.subtitle_size <= 1000, "倒计时", "距顶部加字号不能超过 1000")
+
 def _validate_extras(config: Config) -> None:
     lines = config.get("extra_text", [])
     _check(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "extra_text", "应为文本列表")
@@ -136,10 +181,11 @@ def _validate_extras(config: Config) -> None:
     font = display.get("font_file", "")
     _check(isinstance(font, str) and (not font or re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+\.ttf', font, re.I)),
            "display.font_file", "请填写 fonts 文件夹中的 TTF 文件名")
+    _validate_layout(display.get("layout", {}))
     colors = display.get("colors", {})
     _check(isinstance(colors, dict), "display.colors", "应为对象")
     for key, value in colors.items():
-        _check(key in ("background", "text", "break_text"), f"display.colors.{key}", "不是有效的颜色项")
+        _check(key in COLOR_KEYS, f"display.colors.{key}", "不是有效的颜色项")
         _check(isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) is not None,
                f"display.colors.{key}", "应为 #RRGGBB 格式的颜色")
     for key in ("theme", "before_school", "after_school", "note"):
