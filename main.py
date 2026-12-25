@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 import segno
-from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QElapsedTimer, QEvent, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QFontDatabase, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtNetwork import QNetworkInterface
@@ -289,43 +289,65 @@ class SimulationDialog(QDialog):
         self.surface.set_time(self.editor.dateTime().toPython().replace(microsecond=0))
         super().accept()
 
-def show_remote(server: Remote) -> None:
-    dialog = QDialog()
-    dialog.setWindowTitle("Kebiao · 局域网管理")
-    layout = QVBoxLayout(dialog)
-    addresses = QComboBox()
-    for interface in QNetworkInterface.allInterfaces():
-        if not interface.flags() & QNetworkInterface.InterfaceFlag.IsUp:
-            continue
-        for entry in interface.addressEntries():
-            ip = entry.ip().toString()
-            if local_address(ip) and not entry.ip().isLoopback():
-                addresses.addItem(f"{interface.humanReadableName()} · {ip}", ip)
-    addresses.addItem("本机 · 127.0.0.1", "127.0.0.1")
-    qr = QLabel()
-    link = QLabel()
-    link.setOpenExternalLinks(True)
-    qr.setAlignment(Qt.AlignCenter)
-    link.setAlignment(Qt.AlignCenter)
-    layout.addWidget(addresses)
-    layout.addWidget(qr)
-    layout.addWidget(link)
+class RemoteDialog(QDialog):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Kebiao · 局域网管理")
+        self.setModal(True)
+        self.port = None
+        self.addresses = QComboBox()
+        self.qr = QLabel()
+        self.link = QLabel()
+        self.link.setOpenExternalLinks(True)
+        self.qr.setAlignment(Qt.AlignCenter)
+        self.link.setAlignment(Qt.AlignCenter)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.addresses)
+        layout.addWidget(self.qr)
+        layout.addWidget(self.link)
+        self.addresses.currentIndexChanged.connect(self.update_link)
 
-    def address_changed() -> None:
-        url = f"http://{addresses.currentData()}:{server.port}/"
+    def set_port(self, port: int | None) -> None:
+        if self.port == port:
+            return
+        self.port = port
+        if port is None:
+            self.reject()
+        elif self.isVisible():
+            self.update_link()
+
+    def refresh_addresses(self) -> None:
+        selected = self.addresses.currentData()
+        with QSignalBlocker(self.addresses):
+            self.addresses.clear()
+            for interface in QNetworkInterface.allInterfaces():
+                if not interface.flags() & QNetworkInterface.InterfaceFlag.IsUp:
+                    continue
+                for entry in interface.addressEntries():
+                    ip = entry.ip().toString()
+                    if local_address(ip) and not entry.ip().isLoopback():
+                        self.addresses.addItem(f"{interface.humanReadableName()} · {ip}", ip)
+            self.addresses.addItem("本机 · 127.0.0.1", "127.0.0.1")
+            self.addresses.setCurrentIndex(max(0, self.addresses.findData(selected)))
+        self.update_link()
+
+    def update_link(self) -> None:
+        url = f"http://{self.addresses.currentData()}:{self.port}/"
         data = BytesIO()
         segno.make_qr(url).save(data, kind="png", scale=6)
         image = QPixmap()
         image.loadFromData(data.getvalue())
-        qr.setPixmap(image)
-        link.setText(f'<a href="{url}">{url}</a>')
+        self.qr.setPixmap(image)
+        self.link.setText(f'<a href="{url}">{url}</a>')
 
-    timer = QTimer(dialog)
-    timer.timeout.connect(lambda: dialog.reject() if server.loop.is_closed() else None)
-    timer.start(500)
-    addresses.currentIndexChanged.connect(address_changed)
-    address_changed()
-    dialog.exec()
+    def show_manager(self) -> None:
+        if self.port is None:
+            return
+        if not self.isVisible():
+            self.refresh_addresses()
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
 
 def main() -> int:
     parser = ArgumentParser()
@@ -367,6 +389,7 @@ def main() -> int:
         menu.addAction("模拟时间…", simulation.show_editor)
         menu.addAction("跟随系统时间", lambda: surface.set_time())
         menu.addSeparator()
+        remote_dialog = RemoteDialog()
         manage = menu.addAction("局域网管理…")
 
         def configure_remote() -> None:
@@ -385,11 +408,12 @@ def main() -> int:
                     manage.setText(f"管理端口 {port} 不可用 · 点击重试")
                 else:
                     manage.setText("局域网管理…")
+            remote_dialog.set_port(server.port if server else None)
 
         def open_remote() -> None:
             configure_remote()
             if server:
-                show_remote(server)
+                remote_dialog.show_manager()
             else:
                 QMessageBox.warning(None, "Kebiao", "无法启动局域网服务，请检查 remote.port。")
 

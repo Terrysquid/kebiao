@@ -8,12 +8,12 @@ from unittest.mock import patch
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QMenu
+from PySide6.QtWidgets import QApplication, QMenu
 from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
 from config import Colors, Layout, load_config
 from schedule import Schedule
-from main import FullScreen, SimulationDialog, Surface
+from main import FullScreen, RemoteDialog, SimulationDialog, Surface
 
 EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
 
@@ -251,6 +251,35 @@ class RenderingTest(unittest.TestCase):
         self.assertEqual(surface.start, chosen)
         self.assertFalse(dialog.isVisible())
 
+    def test_repeat_remote_action(self) -> None:
+        dialog = RemoteDialog()
+        self.addCleanup(dialog.close)
+        menu = QMenu()
+        action = menu.addAction("局域网管理…", dialog.show_manager)
+        dialog.set_port(11457)
+        action.trigger()
+        dialog.addresses.setCurrentIndex(dialog.addresses.findData("127.0.0.1"))
+        first = dialog.qr.pixmap().toImage()
+        self.assertFalse(first.isNull())
+        for _ in range(3):
+            action.trigger()
+        self.app.processEvents()
+        visible = [w for w in self.app.topLevelWidgets() if isinstance(w, RemoteDialog) and w.isVisible()]
+        self.assertEqual(visible, [dialog])
+        self.assertIn("http://127.0.0.1:11457/", dialog.link.text())
+        self.assertEqual(dialog.qr.pixmap().toImage(), first)
+        dialog.set_port(11458)
+        self.assertIn("http://127.0.0.1:11458/", dialog.link.text())
+        self.assertNotEqual(dialog.qr.pixmap().toImage(), first)
+        dialog.reject()
+        self.assertFalse(dialog.isVisible())
+        action.trigger()
+        self.assertTrue(dialog.isVisible())
+        self.assertEqual(dialog.addresses.currentData(), "127.0.0.1")
+        dialog.set_port(None)
+        action.trigger()
+        self.assertFalse(dialog.isVisible())
+
     def test_fullscreen(self) -> None:
         surface = Surface(load_config(EXAMPLE), datetime(2026, 9, 7, 8, 39))
         self.addCleanup(surface.close)
@@ -285,10 +314,10 @@ class RenderingTest(unittest.TestCase):
     def test_fullscreen_over_dialog(self) -> None:
         surface = Surface(load_config(EXAMPLE), datetime(2026, 9, 9, 7, 45))
         self.addCleanup(surface.close)
-        dialog = QDialog()
+        dialog = RemoteDialog()
         self.addCleanup(dialog.close)
-        dialog.setModal(True)
-        dialog.show()
+        dialog.set_port(11457)
+        dialog.show_manager()
         window = FullScreen(surface)
         self.addCleanup(window.close)
         for action in ("click", "tap"):
