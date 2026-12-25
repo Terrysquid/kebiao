@@ -73,6 +73,7 @@
     ]
   },
   "display": {
+    "font_file": "STKAITI.TTF",
     "colors": {
       "background": "#fff5e1",
       "text": "#202020",

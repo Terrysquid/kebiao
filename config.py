@@ -133,6 +133,9 @@ def _validate_extras(config: Config) -> None:
     _check(display.get("schedule_side", "left") in ("left", "right"), "display.schedule_side", "应为 left 或 right")
     _check(display.get("in_class", "time_range") in ("time_range", "countdown"),
            "display.in_class", "应为 time_range 或 countdown")
+    font = display.get("font_file", "")
+    _check(isinstance(font, str) and (not font or re.fullmatch(r'[^<>:"/\\|?*\x00-\x1f]+\.ttf', font, re.I)),
+           "display.font_file", "请填写 fonts 文件夹中的 TTF 文件名")
     colors = display.get("colors", {})
     _check(isinstance(colors, dict), "display.colors", "应为对象")
     for key, value in colors.items():

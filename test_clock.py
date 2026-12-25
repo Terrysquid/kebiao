@@ -2,7 +2,9 @@ from dataclasses import replace
 from datetime import datetime
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
 from PySide6.QtTest import QTest
@@ -113,6 +115,38 @@ class RenderingTest(unittest.TestCase):
                     draw_text(painter, 1920, 600, state.subtitle, 120)
                 for region in (QRect(600, 80, 720, 180), QRect(384, 300, 1152, 520)):
                     self.assertEqual(canvas.copy(region), expected.copy(region))
+
+    def test_font_file_selection_and_fallback(self) -> None:
+        source = Path(os.environ.get("WINDIR", "C:/Windows"), "Fonts")
+        if not all((source / name).is_file() for name in ("arial.ttf", "times.ttf")):
+            self.skipTest("需要两款不同的测试字体")
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch("main.APP_DIR", root))
+        fonts = root / "fonts"
+        fonts.mkdir()
+        (fonts / "STKAITI.TTF").write_bytes((source / "arial.ttf").read_bytes())
+        (fonts / "测试.ttf").write_bytes((source / "times.ttf").read_bytes())
+        (fonts / "bad.ttf").write_bytes(b"invalid")
+        config = load_config(EXAMPLE)
+        del config["display"]["font_file"]
+        surface = Surface(config, datetime(2026, 9, 7, 8, 5))
+        self.addCleanup(surface.close)
+        surface.resize(1366, 768)
+        first = surface.font_families
+        self.assertTrue(first)
+        band = clock_band(surface.size())
+        clock = surface.grab(band).toImage()
+        config["display"]["font_file"] = "测试.ttf"
+        surface.set_config(config)
+        self.assertTrue(surface.font_families)
+        self.assertNotEqual(first, surface.font_families)
+        self.assertNotEqual(clock, surface.grab(band).toImage())
+        for name in ("missing.ttf", "bad.ttf", ""):
+            with self.subTest(name=name):
+                config["display"]["font_file"] = name
+                surface.set_config(config)
+                self.assertEqual(surface.font_families, ())
+                self.assertFalse(surface.grab().isNull())
 
     def test_custom_colors(self) -> None:
         now = datetime(2026, 9, 9, 7, 30)

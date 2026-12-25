@@ -45,6 +45,8 @@
 
 第一节课前的空白显示 `display.before_school`，默认“早上好”。已填写的活动保留原名，课间空白显示“课间”。最后一节结束即显示“放学”，即使后面还有休息时段，也不跨天倒计时。全天无课时显示“周末”或“休息”，指定放假时优先显示“放假”。
 
+把 TTF 字体放在 `kebiao.exe` 旁的 `fonts` 文件夹里，源码运行时放在项目根目录的 `fonts` 里。`display.font_file` 只填文件名，默认使用 `STKAITI.TTF`。修改文件名并保存配置即可切换。留空、找不到文件或加载失败时，课表会用系统字体。字体文件不随仓库提供。
+
 `display.colors` 中的 `background` 设置背景色，`text` 设置正文颜色，`break_text` 设置侧栏中空课、午休等休息时段的文字颜色。颜色使用 `#RRGGBB` 格式。只需填写想改的颜色，未填写的沿用经典配色。旧配置中的 `"theme": "classic"` 仍然可用。
 
 `display.schedule_side` 取 `left` 或 `right` 设置课表位置，`display.note` 设置时钟下方的提示，示例为 `Survive in IB!`，模拟时只显示“模拟时间”。`display.in_class` 取 `time_range` 显示起止时间，取 `countdown` 显示下课倒计时。`display.after_school` 设置结束后的副标题。
@@ -121,5 +123,6 @@ python -m venv .venv
 .\.venv\Scripts\python.exe .\main.py --check
 .\.venv\Scripts\python.exe -m PyInstaller --noconsole --onedir --noupx --name kebiao --icon "$PWD\assets\kebiao.ico" --specpath build --add-data "$PWD\examples\settings.example.json:examples" --add-data "$PWD\assets:assets" --add-data "$PWD\web:web" .\main.py
 Copy-Item -LiteralPath .\防火墙配置.bat, .\使用说明.txt -Destination .\dist\kebiao
+if (Test-Path -LiteralPath .\fonts) { Copy-Item -LiteralPath .\fonts -Destination .\dist\kebiao -Recurse -Force }
 .\dist\kebiao\kebiao.exe --check --at 2026-09-07T08:39:59 --report build\check.json --snapshot build\preview.png
 ```

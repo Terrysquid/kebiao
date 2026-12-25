@@ -3,5 +3,6 @@ __pycache__/
 *.py[cod]
 build/
 dist/
+/fonts/
 /settings.json
 /settings.json.*.tmp

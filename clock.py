@@ -1,6 +1,6 @@
 from datetime import datetime
 from PySide6.QtCore import QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QFont, QFontMetricsF, QPainter
+from PySide6.QtGui import QFontMetricsF, QPainter
 from schedule import number_to_time, time_to_number
 
 SMALLPOS = 100
@@ -23,7 +23,7 @@ def clock_band(screen: QSize) -> QRect:
     return QRect(0, y, screen.width(), round(1.5 * clock_size(screen)))
 
 def draw_text(painter: QPainter, width: int, y: int, text: str, size: int, limit: int | None = None) -> None:
-    font = QFont(FONT_FAMILIES)
+    font = painter.font()
     font.setPixelSize(size)
     metrics = QFontMetricsF(font, painter.device())
     if limit and metrics.horizontalAdvance(text) > limit:

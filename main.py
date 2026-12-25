@@ -9,13 +9,13 @@ from pathlib import Path
 import sys
 import segno
 from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPainter, QPaintEvent, QPixmap
+from PySide6.QtGui import QCloseEvent, QFontDatabase, QIcon, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QApplication, QDateTimeEdit, QDialog, QDialogButtonBox, QMenu, QMessageBox
 from PySide6.QtNetwork import QNetworkInterface
 from PySide6.QtWidgets import QComboBox, QLabel, QSystemTrayIcon, QVBoxLayout, QWidget
 from clock import clock_band, clock_text
 from view import draw_birthday, draw_view, subtitle_band
-from config import Colors, Config, ConfigFile, REMOTE_PORT
+from config import APP_DIR, Colors, Config, ConfigFile, REMOTE_PORT, file_version
 from remote import Remote, local_address
 from schedule import Schedule
 from startup import add_startup_action
@@ -100,6 +100,9 @@ class Surface(QWidget):
         self.setWindowTitle("Kebiao")
         self.birthday = ()
         self.note = ""
+        self.font_id = -1
+        self.font_version = None
+        self.font_families = ()
         self.start = start
         self.elapsed = QElapsedTimer()
         self.elapsed.start()
@@ -112,9 +115,27 @@ class Surface(QWidget):
         self.clock_timer.timeout.connect(self.tick)
         self.set_config(config)
 
+    def load_font(self, name: str) -> None:
+        try:
+            version = file_version(APP_DIR / "fonts" / name) if name else None
+        except OSError:
+            version = None
+        if version == self.font_version:
+            return
+        if self.font_id != -1:
+            QFontDatabase.removeApplicationFont(self.font_id)
+        self.font_version = version
+        self.font_id = QFontDatabase.addApplicationFont(str(version[0])) if version else -1
+        self.font_families = tuple(QFontDatabase.applicationFontFamilies(self.font_id))
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self.load_font("")
+        super().closeEvent(event)
+
     def set_config(self, config: Config) -> None:
         self.schedule = Schedule(config)
         display = config.get("display", {})
+        self.load_font(display.get("font_file", "STKAITI.TTF"))
         self.colors = Colors(**display.get("colors", {}))
         self.side = display.get("schedule_side", "left")
         self.extra_text = tuple(config.get("extra_text", ()))
@@ -159,9 +180,10 @@ class Surface(QWidget):
     def draw(self, target: QWidget) -> None:
         with QPainter(target) as painter:
             if self.birthday:
-                draw_birthday(painter, target.size(), self.birthday)
+                draw_birthday(painter, target.size(), self.birthday, self.font_families)
                 return
-            draw_view(painter, target.size(), self.text, self.state, self.side, self.note, self.extra_text, self.colors)
+            draw_view(painter, target.size(), self.text, self.state, self.side, self.note,
+                      self.extra_text, self.colors, self.font_families)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         self.draw(self)

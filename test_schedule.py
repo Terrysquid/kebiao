@@ -98,6 +98,8 @@ class ConfigTest(unittest.TestCase):
             ("overrides", {"2026-02-29": "mon"}), ("overrides", {"2026-09-07": "周一"}),
             ("duty", {"2026-09-08": []}), ("extra_text", "通知"), ("extra_text", ["通知", 1]),
             ("display", {"in_class": "no"}), ("remote", {"enabled": "否"}),
+            ("display", {"font_file": 123}), ("display", {"font_file": "demo.txt"}),
+            ("display", {"font_file": "../demo.ttf"}), ("display", {"font_file": r"..\demo.ttf"}),
             ("display", {"before_school": 123}), ("display", {"colors": "classic"}),
             ("display", {"colors": {"text": "#fff"}}), ("display", {"colors": {"background": None}}),
             ("display", {"colors": {"break_text": "#abcdefg"}}), ("display", {"colors": {"typo": "#abcdef"}}),

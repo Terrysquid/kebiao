@@ -31,7 +31,7 @@ def draw_sidebar(painter: QPainter, screen: QSize, rows: tuple[Period, ...], sid
     margin, start, step = sidebar_layout(screen)
     limit = max(1, screen.width() // 5 - 2 * margin)
     scale = min(1, (screen.height() * 0.92 - start) / (len(rows) * step))
-    font = QFont(FONT_FAMILIES)
+    font = painter.font()
     font.setPixelSize(max(1, round(clock_size(screen) * scale)))
     metrics = QFontMetricsF(font, painter.device())
     painter.setFont(font)
@@ -54,7 +54,7 @@ def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str
     note_bottom = note_y + scaled(screen, TINYSIZE)
     title_y = round(TITLEPOS * screen.height() / 1080)
     subtitle = subtitle_band(screen)
-    font = QFont(FONT_FAMILIES)
+    font = painter.font()
     font.setPixelSize(size)
     metrics = QFontMetricsF(font, painter.device())
     widths = [metrics.horizontalAdvance(row) for row in rows]
@@ -78,7 +78,7 @@ def draw_info(painter: QPainter, screen: QSize, rows: tuple[str, ...], side: str
     painter.restore()
     return note_limit, title_limit, subtitle_limit
 
-def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...]) -> None:
+def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...], families: tuple[str, ...] = ()) -> None:
     width, height = screen.width(), screen.height()
     scale = min(width / 1920, height / 1080)
     painter.save()
@@ -88,7 +88,7 @@ def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...]) -> N
     painter.scale(scale, scale)
     image = QPixmap(str(Path(__file__).parent / "assets" / "hbd.png"))
     painter.drawPixmap(0, 0, 1920, 1080, image)
-    font = QFont(["KaiTi", "楷体", *FONT_FAMILIES])
+    font = QFont([*families, "KaiTi", "楷体", *FONT_FAMILIES])
     font.setPixelSize(150)
     path = QPainterPath()
     path.addText(0, 0, font, "、".join(names) + " 生日快乐!")
@@ -104,7 +104,9 @@ def draw_birthday(painter: QPainter, screen: QSize, names: tuple[str, ...]) -> N
     painter.restore()
 
 def draw_view(painter: QPainter, screen: QSize, clock: str, state: ScheduleState,
-              side: str, note: str, extra_text: tuple[str, ...] = (), colors: Colors = Colors()) -> None:
+              side: str, note: str, extra_text: tuple[str, ...] = (), colors: Colors = Colors(),
+              families: tuple[str, ...] = ()) -> None:
+    painter.setFont(QFont([*families, *FONT_FAMILIES]))
     width, height = screen.width(), screen.height()
     rows = ("值日生", *state.duty) if state.duty else ()
     if state.duty and extra_text:
