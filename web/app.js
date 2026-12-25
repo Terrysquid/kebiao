@@ -45,7 +45,11 @@ address.onkeydown = event => {
 function addStudent(name = "", date = "") {
     const row = document.querySelector("#student").content.firstElementChild.cloneNode(true)
     row.children[0].value = name
-    row.children[1].value = date
+    const birthday = row.children[1]
+    birthday.value = date
+    birthday.oninput = () => {
+        birthday.value = birthday.value.replace(/^(\d{2})(\d{2})$/, "$1-$2")
+    }
     row.querySelector("button").onclick = () => {
         row.remove()
         students.closest("form").querySelector("output").textContent = ""

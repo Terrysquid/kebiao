@@ -193,7 +193,7 @@
         <template id="student">
             <div class="entry">
                 <input aria-label="姓名" placeholder="姓名" required pattern=".*\S.*">
-                <input aria-label="生日（月-日）" placeholder="MM-DD" required pattern="[0-9]{2}-[0-9]{2}" title="请按月-日填写，例如 09-09">
+                <input aria-label="生日（月-日）" inputmode="numeric" placeholder="如 0115" required pattern="[0-9]{2}-[0-9]{2}" title="可填写 0115 或 01-15">
                 <button type="button" aria-label="删除同学" title="删除同学">×</button>
             </div>
         </template>
