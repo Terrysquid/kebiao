@@ -6,12 +6,12 @@ import unittest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QMenu
 from clock import clock_band, clock_size, clock_text, draw_clock, draw_text, number_to_time
 from view import draw_birthday, draw_view, subtitle_band
 from config import Colors, load_config
 from schedule import Schedule
-from main import FullScreen, Surface
+from main import FullScreen, SimulationDialog, Surface
 
 EXAMPLE = Path(__file__).parent / "examples" / "settings.example.json"
 
@@ -190,6 +190,32 @@ class RenderingTest(unittest.TestCase):
             self.assertEqual(render(("通知",), side).copy(x, 245, 640, 45), original.copy(x, 245, 640, 45))
             self.assertNotEqual(long_line.copy(x, 425, 640, 45), original.copy(x, 425, 640, 45))
             self.assertEqual(long_line.copy(x, 485, 640, 200), original.copy(x, 485, 640, 200))
+
+    def test_repeat_simulation_action(self) -> None:
+        start = datetime(2026, 9, 7, 8, 30)
+        chosen = datetime(2026, 9, 9, 7, 45)
+        surface = Surface(load_config(EXAMPLE), start)
+        self.addCleanup(surface.close)
+        dialog = SimulationDialog(surface)
+        self.addCleanup(dialog.close)
+        menu = QMenu()
+        action = menu.addAction("模拟时间…", dialog.show_editor)
+        action.trigger()
+        dialog.editor.setDateTime(chosen)
+        action.trigger()
+        self.app.processEvents()
+        visible = [w for w in self.app.topLevelWidgets() if isinstance(w, SimulationDialog) and w.isVisible()]
+        self.assertEqual(visible, [dialog])
+        self.assertEqual(dialog.editor.dateTime().toPython(), chosen)
+        dialog.reject()
+        self.assertFalse(dialog.isVisible())
+        self.assertEqual(surface.start, start)
+        action.trigger()
+        self.assertEqual(dialog.editor.dateTime().date().toPython(), start.date())
+        dialog.editor.setDateTime(chosen)
+        dialog.accept()
+        self.assertEqual(surface.start, chosen)
+        self.assertFalse(dialog.isVisible())
 
     def test_fullscreen(self) -> None:
         surface = Surface(load_config(EXAMPLE), datetime(2026, 9, 7, 8, 39))

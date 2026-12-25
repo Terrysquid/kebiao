@@ -236,22 +236,34 @@ class FullScreen(QWidget):
             return True
         return super().event(event)
 
-def simulate(surface: Surface) -> None:
-    dialog = QDialog()
-    dialog.setWindowTitle("Kebiao · 模拟时间")
-    layout = QVBoxLayout(dialog)
-    editor = QDateTimeEdit(surface.now())
-    editor.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
-    editor.setCalendarPopup(True)
-    layout.addWidget(editor)
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-    buttons.button(QDialogButtonBox.Ok).setText("开始模拟")
-    buttons.button(QDialogButtonBox.Cancel).setText("取消")
-    buttons.accepted.connect(dialog.accept)
-    buttons.rejected.connect(dialog.reject)
-    layout.addWidget(buttons)
-    if dialog.exec() == QDialog.Accepted:
-        surface.set_time(editor.dateTime().toPython().replace(microsecond=0))
+class SimulationDialog(QDialog):
+    def __init__(self, surface: Surface) -> None:
+        super().__init__()
+        self.surface = surface
+        self.setWindowTitle("Kebiao · 模拟时间")
+        self.setModal(True)
+        layout = QVBoxLayout(self)
+        self.editor = QDateTimeEdit()
+        self.editor.setDisplayFormat("yyyy-MM-dd HH:mm:ss")
+        self.editor.setCalendarPopup(True)
+        layout.addWidget(self.editor)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText("开始模拟")
+        buttons.button(QDialogButtonBox.Cancel).setText("取消")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def show_editor(self) -> None:
+        if not self.isVisible():
+            self.editor.setDateTime(self.surface.now())
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def accept(self) -> None:
+        self.surface.set_time(self.editor.dateTime().toPython().replace(microsecond=0))
+        super().accept()
 
 def show_remote(server: Remote) -> None:
     dialog = QDialog()
@@ -327,7 +339,8 @@ def main() -> int:
         fullscreen = FullScreen(surface)
         menu.addAction("全屏", fullscreen.showFullScreen)
         menu.addSeparator()
-        menu.addAction("模拟时间…", lambda: simulate(surface))
+        simulation = SimulationDialog(surface)
+        menu.addAction("模拟时间…", simulation.show_editor)
         menu.addAction("跟随系统时间", lambda: surface.set_time())
         menu.addSeparator()
         manage = menu.addAction("局域网管理…")
