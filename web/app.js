@@ -56,6 +56,12 @@ function addStudent(name = "", date = "") {
 
 document.querySelector("#birthdays .add").onclick = () => addStudent().focus()
 
+function syncHex(picker) {
+    const hex = picker.nextElementSibling
+    hex.value = picker.value
+    hex.setCustomValidity("")
+}
+
 function fill(form, data) {
     const fields = form.elements
     if (form.id === "schedule") return fillSchedule(data)
@@ -65,7 +71,7 @@ function fill(form, data) {
         for (const [name, value] of Object.entries(settings)) fields[name].value = value
         for (const [name, color] of Object.entries(colors || {})) {
             fields[name].value = color
-            fields[name].nextElementSibling.textContent = color
+            syncHex(fields[name])
         }
     } else {
         fields.enabled.checked = data.enabled
@@ -126,7 +132,7 @@ async function update(form, send) {
             return
         }
         const data = result[form.id]
-        if (!send || form.id === "text") fill(form, data)
+        if (!send || form.id === "text" || form.id === "display") fill(form, data)
         fields.disabled = false
         previous.set(form, {data, draft: JSON.stringify(values(form))})
         feedback.textContent = send ? "已保存" : ""
@@ -147,7 +153,13 @@ for (const form of forms) {
     }
     form.oninput = event => {
         const input = event.target
-        if (input.type === "color") input.nextElementSibling.textContent = input.value
+        if (input.type === "color") syncHex(input)
+        if (input.matches(".hex")) {
+            const color = input.value.trim()
+            const valid = /^#?[\da-f]{6}$/i.test(color)
+            input.setCustomValidity(valid ? "" : "请输入 6 位十六进制颜色值，例如 #FFF5E1")
+            if (valid) input.previousElementSibling.value = "#" + color.slice(-6)
+        }
         form.querySelector("output").textContent = ""
     }
 }

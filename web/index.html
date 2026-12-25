@@ -45,9 +45,21 @@
             <fieldset disabled>
                 <legend>外观</legend>
                 <div class="colors">
-                    <label>背景<input type="color" name="background"><span></span></label>
-                    <label>正文<input type="color" name="text"><span></span></label>
-                    <label>课间文字<input type="color" name="break_text"><span></span></label>
+                    <div>
+                        <label for="background-hex">背景</label>
+                        <input type="color" name="background" aria-label="背景取色器">
+                        <input class="hex" id="background-hex" placeholder="#RRGGBB" spellcheck="false" autocomplete="off" required>
+                    </div>
+                    <div>
+                        <label for="text-hex">正文</label>
+                        <input type="color" name="text" aria-label="正文取色器">
+                        <input class="hex" id="text-hex" placeholder="#RRGGBB" spellcheck="false" autocomplete="off" required>
+                    </div>
+                    <div>
+                        <label for="break_text-hex">课间文字</label>
+                        <input type="color" name="break_text" aria-label="课间文字取色器">
+                        <input class="hex" id="break_text-hex" placeholder="#RRGGBB" spellcheck="false" autocomplete="off" required>
+                    </div>
                 </div>
                 <div class="pair">
                     <label>课表位置

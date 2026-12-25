@@ -111,16 +111,27 @@ fieldset label { display: grid; gap: 6px; min-width: 0 }
     margin: 0;
 }
 .colors { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.colors label { position: relative; cursor: pointer }
-.colors span {
-    position: absolute;
-    bottom: 10px;
-    left: 54px;
-    font: 16px/24px Consolas, monospace;
-    pointer-events: none;
+.colors > div {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    row-gap: 6px;
+    align-items: center;
 }
-input[type=color] { padding: 4px 10px; height: 44px; cursor: pointer }
-input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #0002; border-radius: 4px }
+.colors label { grid-column: 1 / -1 }
+.colors input { height: 44px; margin: 0 }
+.colors input[type=color] {
+    padding: 4px 6px;
+    border-radius: 8px 0 0 8px;
+    border-right: 0;
+    cursor: pointer;
+}
+input[type=color]::-webkit-color-swatch { border: 1px solid #0002; border-radius: 4px }
+.colors .hex {
+    padding: 8px;
+    border-radius: 0 8px 8px 0;
+    font: 16px/24px Consolas, monospace;
+}
+.colors .hex:invalid:not(:focus) { border-color: #a2371f }
 .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer }
 .toggle input { width: 18px; height: 18px; margin: 0; accent-color: #185747 }
 .entry {
@@ -264,8 +275,9 @@ input[type=color]::-webkit-color-swatch { max-width: 32px; border: 1px solid #00
 }
 @media (max-width: 540px) {
     .colors, .pair { gap: 10px }
-    .colors span { display: none }
-    input[type=color]::-webkit-color-swatch { max-width: none }
+    .colors { grid-template-columns: minmax(0, 1fr) }
+    .colors > div { grid-template-columns: 5em 44px minmax(0, 1fr) }
+    .colors label { grid-column: auto }
     input, select { padding: 8px }
     .entry { grid-template-columns: minmax(0, 1fr) 112px 32px; gap: 6px }
     #schedule .entry { grid-template-columns: minmax(130px, 1.2fr) minmax(0, 1fr) 30px }
